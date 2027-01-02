@@ -36,6 +36,7 @@ import re
 import secrets
 import sys
 import zipfile
+from functools import partial
 from hashlib import sha256
 from pathlib import Path
 from typing import Any, Iterable, NamedTuple
@@ -75,6 +76,7 @@ PICKER_PATH = "/foothold"
 LATEST_PATH = "/foothold/latest"
 REMOVE_PATH = "/foothold/remove"
 EDITOR_PATH = "/foothold/editor"
+DOWNLOAD_CONFIG_PATH = "/foothold/download-config"
 OPEN_PATH = "/foothold/open"
 CREATE_PATH = "/foothold/create"
 VALIDATE_PATH = "/foothold/validate"
@@ -180,6 +182,7 @@ PRESET_LEAD = i18n._("Save up to three presets for this Config. Applying a prese
 PRESET_EMPTY = i18n._("This Config has no saved presets.")
 PRESET_SAVE = i18n._("Save new preset")
 PRESET_APPLY = i18n._("Apply")
+PRESET_APPLYING = i18n._("Apply preset {name} to the saved Config? This will overwrite the current settings.")
 PRESET_REMOVE = i18n._("Remove preset")
 PRESET_CONFIRM = i18n._("Confirm removal")
 PRESET_REMOVING = i18n._("Remove the saved preset {name}?")
@@ -190,6 +193,11 @@ PRESET_UNCHANGED = i18n._("Preset {name} already matches the saved Config.")
 PRESET_MATCHED = i18n._("Applied matching scalar values from older preset {name}.")
 PRESET_REMOVED = i18n._("Removed preset {name}.")
 PRESET_CHANGED = i18n._("The preset is missing or changed. Open Presets again.")
+PRESET_REVIEW = i18n._("The active preset changed. Review the changes again.")
+PRESET_UPDATED = i18n._("Updated preset {name}.")
+PRESET_RENAMED = i18n._("Renamed preset to {name}.")
+PRESET_PARTIAL = i18n._("Config saved. The preset action failed. Check Presets before trying again.")
+PRESET_DUPLICATE = i18n._("A preset with that name already exists.")
 PRESET_FAILED = i18n._("Preset action failed: {error}")
 UPDATES = i18n._("Mission updates")
 UPDATES_FILES = i18n._("Files-only update")
@@ -650,6 +658,7 @@ async def picker_context(request: Request) -> dict[str, Any]:
             configs.append({
                 "variant": variant, "filename": filename, "present": variant in present,
                 "open_url": _editor_url(request, selected, target),
+                "download_url": _editor_url(request, selected, target, path=DOWNLOAD_CONFIG_PATH),
                 "create_url": _updates_url(request, selected, target),
                 "import_url": _editor_url(request, selected, target, path=IMPORT_PATH),
             })
@@ -1611,7 +1620,7 @@ def _section_headings(section, fields):
         if section == "Mission options":
             if key in ("Era", "PvP", "FootholdLocale"):
                 heading = "General"
-            elif key in ("StartNormal", "StartFromIncirlik", "RemoveSouthSyria"):
+            elif key in ("StartNormal", "AlternateStartNormal", "StartFromIncirlik", "RemoveSouthSyria"):
                 heading = "Starting conditions"
             else:
                 heading = "Mission rules"
@@ -1875,6 +1884,7 @@ async def _editor_form_context(request, context, server, mission, target, *, met
     manage = _picker_url(request, server) + f"&manage=1&config={value}" if direct else ""
     context.update(
         sections=[],
+        active_preset="", active_revision="", preset_full=False,
         settings_total=0,
         server=server_ctx,
         server_param=SERVER_PARAM,
@@ -1892,6 +1902,11 @@ async def _editor_form_context(request, context, server, mission, target, *, met
             value if direct else missions.config_variant(mission.config_entry, mission.map)), path=IMPORT_PATH),
     )
     if target.present:
+        if context["can_write"]:
+            active, revision = await missions.active_preset(server, mission)
+            if active:
+                context.update(active_preset=active, active_revision=revision,
+                               preset_full=len(await missions.list_presets(server, mission)) >= 3)
         doc = configdoc.parse(target.text)
         has_weapons = any(key in doc for key in _WEAPON_LISTS) or _LOCATION_RULES in doc
         catalog = ()
@@ -1920,12 +1935,51 @@ async def _editor_form_context(request, context, server, mission, target, *, met
         context["toolbar_sentence"] = _sentence(SECTION_COUNT, sections=0, settings=0)
 
 
+def _posted_preset(form, suffix=""):
+    return _form_value(form, "active_name" + suffix), _form_value(form, "active_revision" + suffix)
+
+
+async def _write_with_preset(server, mission, text, write, expected, *, choice=None, new_name=""):
+    """Imports and restores follow the reviewed selection. The editor offers an explicit destination."""
+    async with missions.preset_lock(server, mission):
+        active, preset = await missions.selected_preset(server, mission)
+        if (active, preset.revision if preset else "") != expected:
+            raise ValueError(PRESET_REVIEW if choice is None else PRESET_CHANGED)
+        if choice is None:
+            choice = "both" if active else "instance"
+        if choice not in ("instance", "both", "create") or (choice != "instance" and not active):
+            raise ValueError(PRESET_CHANGED)
+        if choice == "create":
+            name = await missions.check_preset_name(server, mission, new_name)
+        result = await write()
+        if not result.ok or not active:
+            return result, None
+        try:
+            # The Config write can take time on a remote node. Preserve intervening changes.
+            if await missions.active_preset_name(server, mission) != active:
+                return result, PRESET_PARTIAL
+            if choice == "instance":
+                await missions.select_preset(server, mission, "")
+            elif choice == "both":
+                if not await missions.update_preset(server, preset, text):
+                    return result, PRESET_PARTIAL
+            else:
+                saved = missions.TargetText(path=result.path, text=text, present=True)
+                created = await missions.save_preset(server, mission, name, saved)
+                if not created.ok:
+                    return result, PRESET_PARTIAL
+                await missions.select_preset(server, mission, name)
+        except (OSError, RuntimeError, ValueError):
+            return result, PRESET_PARTIAL
+        return result, None
+
+
 def _saved_editor_response(request, context):
     # The full set of aircraft and weapon controls can be several MB. Keep rendering
     # and compression off the bot's event loop, with no change to other web pages.
     fragment = i18n.render_fragment(request, EDITOR_TEMPLATE, **context)
     headers = {"Cache-Control": "no-store", "Vary": "Accept-Encoding"}
-    response = JSONResponse({"ok": True, "form": fragment}, headers=headers)
+    response = JSONResponse({"ok": True, "form": fragment, "warning": context.get("save_warning")}, headers=headers)
     encodings = request.headers.get("accept-encoding", "").lower().split(",")
     if any(encoding.strip() == "gzip" for encoding in encodings):
         headers["Content-Encoding"] = "gzip"
@@ -3273,6 +3327,7 @@ def capabilities() -> dict[str, str]:
         LATEST_PATH: CAPABILITY_VIEW,
         REMOVE_PATH: CAPABILITY_WRITE,
         EDITOR_PATH: CAPABILITY_VIEW,
+        DOWNLOAD_CONFIG_PATH: CAPABILITY_WRITE,
         OPEN_PATH: CAPABILITY_VIEW,
         SCRIPT_PATH: CAPABILITY_VIEW,
         REVIEW_SCRIPT: CAPABILITY_VIEW,
@@ -3429,6 +3484,24 @@ def add_routes(router: APIRouter) -> APIRouter:
         return HTMLResponse(i18n.render(request, PICKER_TEMPLATE, **context),
                             headers={"Cache-Control": "no-store"})
 
+    @router.get(DOWNLOAD_CONFIG_PATH, name="foothold-download-config")
+    async def _download_config(request: Request):
+        params = request.query_params
+        server = _find_server(request, params.get(SERVER_PARAM))
+        target = _config_selection(request, params)
+        if not target:
+            raise _not_found(request)
+        try:
+            data = await server.node.read_file(await missions.saves_path(server, target))
+        except FileNotFoundError:
+            raise _not_found(request)
+        if data is None:
+            raise _not_found(request)
+        return Response(bytes(data), media_type="application/octet-stream", headers={
+            "Content-Disposition": f'attachment; filename="{target.filename}"',
+            "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
+        })
+
     def editor_load_status(request, context):
         token = request.query_params.get("load_id")
         status = load_status(request, context["server_value"], token)
@@ -3577,9 +3650,14 @@ def add_routes(router: APIRouter) -> APIRouter:
         if errors:
             return failed(_say_translate(request, SAVE_FAILED, error=errors[0]))
         try:
-            result = await missions.write_target(server, mission, text, expected_revision=revision)
+            write = partial(missions.write_target, server, mission, text, expected_revision=revision)
+            result, warning = await _write_with_preset(
+                server, mission, text, write, _posted_preset(form),
+                choice=_form_value(form, "save_destination", "instance"), new_name=_form_value(form, "new_preset"))
         except psycopg.errors.LockNotAvailable:
             return failed(i18n.translate(request, CONFIG_WRITE_LOCKED))
+        except (OSError, RuntimeError, ValueError) as error:
+            return failed(_say_translate(request, SAVE_FAILED, error=i18n.translate(request, str(error))))
         if result.status == "stale":
             return failed(i18n.translate(request, STALE_CONFIG))
         if not result.ok:
@@ -3589,12 +3667,16 @@ def add_routes(router: APIRouter) -> APIRouter:
             saved = missions.TargetText(path=result.path, text=text, present=True,
                                         revision=sha256(text.encode("utf-8")).hexdigest())
             context = dict(form_only=True, missing=False, target=saved, text=_editor_text(),
+                           save_warning=i18n.translate(request, warning) if warning else None,
                            csrf_field=session.CSRF_FIELD, csrf_token=session.get_csrf_token(request),
                            can_write=_allowed(request, CAPABILITY_WRITE))
             await _editor_form_context(request, context, server, mission, saved, metadata=metadata)
             editor_load_status(request, context)
             return await asyncio.to_thread(_saved_editor_response, request, context)
-        _notice(request, _say_translate(request, SAVED_OK, path=_display_path(result.path)), ok=True)
+        if warning:
+            _notice(request, i18n.translate(request, warning), ok=False)
+        else:
+            _notice(request, _say_translate(request, SAVED_OK, path=_display_path(result.path)), ok=True)
         return _redirect_editor(request, server, mission)
 
     @router.get(RESTORE_PATH, response_class=HTMLResponse, name="foothold-restore-preview")
@@ -3605,6 +3687,7 @@ def add_routes(router: APIRouter) -> APIRouter:
             return _redirect_editor(request, server, mission)
         try:
             _, defaults_text, defaults_revision = await missions.read_mission_defaults(server, mission)
+            active, version = await missions.active_preset(server, mission)
         except (OSError, RuntimeError, ValueError):
             _notice(request, RESTORE_READ_FAILED, ok=False)
             return _redirect_editor(request, server, mission)
@@ -3619,6 +3702,7 @@ def add_routes(router: APIRouter) -> APIRouter:
             server_param=SERVER_PARAM, mission_param=MISSION_PARAM,
             server_value=_server_name(server), mission_value=mission.relative_path or mission.name,
             target=target, defaults_revision=defaults_revision, choices=choices,
+            active_name=active, active_revision=version,
             text={"empty": RESTORE_EMPTY, "current": RESTORE_CURRENT, "default": RESTORE_DEFAULT,
                   "restore": RESTORE, "back": RESTORE_CANCEL, "name": TABLE_NAME},
         )
@@ -3658,12 +3742,18 @@ def add_routes(router: APIRouter) -> APIRouter:
             _notice(request, _say_translate(request, SAVE_FAILED, error=str(error)), ok=False)
             return _redirect_editor(request, server, mission)
         try:
-            result = await missions.write_target(server, mission, text, expected_revision=revision)
+            write = partial(missions.write_target, server, mission, text, expected_revision=revision)
+            result, warning = await _write_with_preset(server, mission, text, write, _posted_preset(form))
         except psycopg.errors.LockNotAvailable:
             _notice(request, i18n.translate(request, CONFIG_WRITE_LOCKED), ok=False)
             return _redirect_editor(request, server, mission)
+        except (OSError, RuntimeError, ValueError) as error:
+            _notice(request, _say_translate(request, SAVE_FAILED, error=i18n.translate(request, str(error))), ok=False)
+            return _redirect_editor(request, server, mission)
         if result.status == "stale":
             _notice(request, STALE_CONFIG, ok=False)
+        elif warning:
+            _notice(request, i18n.translate(request, warning), ok=False)
         elif result.ok:
             _notice(request, _say_translate(request, RESTORE_OK, count=len(selected)), ok=True)
         else:
@@ -4134,15 +4224,17 @@ def add_routes(router: APIRouter) -> APIRouter:
         if not target.present:
             return _redirect_editor(request, server, mission)
         removing = _form_value(request.query_params, "remove")
-        confirmation = None
+        draft = request.query_params.get("draft") == "1"
+        applying = "" if draft or removing else _form_value(request.query_params, "apply")
         try:
             names = await missions.list_presets(server, mission)
+            active, version = await missions.active_preset(server, mission)
             saved = []
             for name in names:
                 item = await missions.read_preset(server, mission, name)
                 if item.present:
                     saved.append({"name": name, "revision": item.revision})
-            confirmation = next((item for item in saved if item["name"] == removing), None)
+            confirmation = next((item for item in saved if item["name"] == (removing or applying)), None)
         except (OSError, RuntimeError, ValueError) as error:
             _notice(request, _say_translate(request, PRESET_FAILED, error=str(error)), ok=False)
             return _redirect_editor(request, server, mission)
@@ -4151,42 +4243,88 @@ def add_routes(router: APIRouter) -> APIRouter:
             request, crumb=dashboard_page.crumb(dashboard_page.CRUMB_GROUP, i18n._("Setup"), TITLE),
             page_title=PRESETS, lead=PRESET_LEAD, editor_url=_editor_url(request, server, mission),
             presets_url=presets_url, presets_path=mount.url(PRESETS_PATH, app=request.app),
-            presets=saved, confirmation=confirmation, can_add=len(saved) < 3,
-            confirmation_text=_sentence(PRESET_REMOVING, name=removing) if confirmation else None,
+            presets=saved, active_preset=active, active_revision=version,
+            instance_name=_instance_name(server), config_path=_display_path(target.path),
+            draft=draft, confirmation=confirmation, confirm_apply=bool(applying), can_add=len(saved) < 3,
+            confirmation_text=_sentence(PRESET_APPLYING if applying else PRESET_REMOVING,
+                                        name=confirmation["name"]) if confirmation else None,
             server_param=SERVER_PARAM, mission_param=_target_pair(mission)[0],
             server_value=_server_name(server), mission_value=_target_pair(mission)[1], target=target,
             text={"empty": PRESET_EMPTY, "save": PRESET_SAVE, "apply": PRESET_APPLY, "remove": PRESET_REMOVE,
                   "name": PRESET_NAME, "confirm": PRESET_CONFIRM, "back": RESTORE_CANCEL},
         )
-        return HTMLResponse(i18n.render(request, PRESETS_TEMPLATE, **context),
+        render = i18n.render_fragment if context["draft"] else i18n.render
+        return HTMLResponse(render(request, PRESETS_TEMPLATE, **context),
                             headers={"Cache-Control": "no-store"})
 
-    @router.post(PRESETS_PATH, dependencies=[Depends(session.csrf_protect)], name="foothold-presets")
+    @router.post(PRESETS_PATH, dependencies=[editor_csrf], name="foothold-presets")
     async def _presets(request: Request):
-        form = await request.form()
+        form = await request.form(max_fields=settings_page.SETTINGS_FORM_MAX_FIELDS)
         server, mission = await _load_post_target(request, form, allow_config=True)
+        async with missions.preset_lock(server, mission):
+            return await _change_preset(request, server, mission, form)
+
+    async def _change_preset(request, server, mission, form):
         url = _editor_url(request, server, mission, path=PRESETS_PATH)
         name = _form_value(form, "preset_name").strip()
         action = _form_value(form, "preset_action")
+        draft = _form_value(form, "preset_draft") == "1"
+
+        def respond(message, ok=False):
+            if draft:
+                return JSONResponse({"ok": ok, "message": message}, headers={"Cache-Control": "no-store"})
+            _notice(request, message, ok=ok)
+            return RedirectResponse(url, status_code=303)
+
         try:
-            if action == "remove":
+            active, version = await missions.active_preset(server, mission)
+            if action == "apply" and (draft or _form_value(form, "confirm_apply") != "1"):
+                raise ValueError(PRESET_CHANGED)
+            if draft and (active, version) != _posted_preset(form):
+                raise ValueError(PRESET_CHANGED)
+            if action in ("apply", "remove", "rename", "update"):
                 preset = await missions.read_preset(server, mission, name)
                 if not preset.present or preset.revision != _form_value(form, "preset_revision"):
                     raise ValueError(PRESET_CHANGED)
+            if action == "remove":
                 await missions.remove_preset(server, preset)
+                if active == name:
+                    await missions.select_preset(server, mission, "")
                 message = PRESET_REMOVED
+            elif action == "rename":
+                new = await missions.rename_preset(server, mission, preset, _form_value(form, "new_name"))
+                if active == name:
+                    await missions.select_preset(server, mission, new)
+                name = new
+                message = PRESET_RENAMED
             else:
                 target = await missions.read_saves(server, mission)
                 revision = _form_value(form, "config_revision")
                 if not target.present or not revision or revision != target.revision:
                     raise ValueError(STALE_CONFIG)
+                if draft:
+                    metadata = await _read_display_metadata(server.node, target.path)
+                    text, errors = await asyncio.to_thread(
+                        _apply_posted_form, target.text, form,
+                        hidden_categories=metadata.get("hidden_categories", ()))
+                    if errors:
+                        raise ValueError(errors[0])
+                    syntax = await asyncio.to_thread(missions.validate_text, text)
+                    if not syntax.ok:
+                        raise ValueError(syntax.error)
+                    target = missions.TargetText(path=target.path, text=text, present=True)
                 if action == "save":
                     result = await missions.save_preset(server, mission, name, target)
+                    if result.status == "already_present":
+                        raise ValueError(PRESET_DUPLICATE)
                     message = PRESET_SAVED
-                elif action == "apply":
-                    preset = await missions.read_preset(server, mission, name)
-                    if not preset.present or preset.revision != _form_value(form, "preset_revision"):
+                elif action == "update":
+                    if not await missions.update_preset(server, preset, target.text):
                         raise ValueError(PRESET_CHANGED)
+                    if not active:
+                        await missions.select_preset(server, mission, name)
+                    return respond(_say_translate(request, PRESET_UPDATED, name=name), ok=True)
+                elif action == "apply":
                     doc = configdoc.parse(target.text)
                     source = configdoc.parse(preset.text)
                     release = doc.stamps.get("release")
@@ -4203,20 +4341,19 @@ def add_routes(router: APIRouter) -> APIRouter:
                         text = _restore_selection(doc, source, choices, hidden)
                         message = PRESET_MATCHED
                     if text == target.text:
-                        _notice(request, _say_translate(request, PRESET_UNCHANGED, name=name), ok=True)
-                        return RedirectResponse(url, status_code=303)
+                        await missions.select_preset(server, mission, name)
+                        return respond(_say_translate(request, PRESET_UNCHANGED, name=name), ok=True)
                     result = await missions.write_target(server, mission, text, expected_revision=revision)
                 else:
                     raise ValueError("Choose a preset action.")
                 if not result.ok:
                     raise ValueError(STALE_CONFIG if result.status == "stale" else result.error or result.status)
+                await missions.select_preset(server, mission, name)
         except psycopg.errors.LockNotAvailable:
-            _notice(request, i18n.translate(request, CONFIG_WRITE_LOCKED), ok=False)
+            return respond(i18n.translate(request, CONFIG_WRITE_LOCKED))
         except (OSError, RuntimeError, ValueError) as error:
-            _notice(request, _say_translate(request, PRESET_FAILED, error=str(error)), ok=False)
-        else:
-            _notice(request, _say_translate(request, message, name=name), ok=True)
-        return RedirectResponse(url, status_code=303)
+            return respond(_say_translate(request, PRESET_FAILED, error=i18n.translate(request, str(error))))
+        return respond(_say_translate(request, message, name=name), ok=True)
 
     # A template review holds only the inspected Lua on the server, never the mission bytes.
     pending_configs = {}
@@ -4436,6 +4573,7 @@ def add_routes(router: APIRouter) -> APIRouter:
                     elif mode in ("keep", "template"):
                         text = missions.merged_config(entry, source, previous, "")
                     if not applying:
+                        active, version = await missions.active_preset(candidate, mission)
                         if multi:
                             era_change = None
                             if mode == "file" and previous and "Era" in previous:
@@ -4445,23 +4583,28 @@ def add_routes(router: APIRouter) -> APIRouter:
                                     era_change = (before, after)
                             changed = not current.present or text != current.text
                             plans.append(dict(name=name, path=path, index=index, present=current.present,
+                                              active_name=active, active_revision=version,
                                               changed=changed, differences=[], skipped=skipped, era_change=era_change))
                             continue
                         if mode != "file":
                             proposed = source if text == source_text else configdoc.parse(text)
                             differences = list(_mission_differences(previous, proposed))
                         plans.append(dict(name=name, path=path, index=index, present=current.present,
+                                          active_name=active, active_revision=version,
                                           changed=bool(differences or not current.present) if mode == "file" else text != current.text,
                                           differences=differences, skipped=skipped))
                         continue
                     if current.present and text == current.text:
                         message, ok = IMPORT_UNCHANGED, True
                     else:
-                        result = await missions.write_updated_config(candidate, mission, current, text,
-                                                                     previous=previous, values_only=mode == "file",
-                                                                     remember=mode != "file")
+                        write = partial(missions.write_updated_config, candidate, mission, current, text,
+                                        previous=previous, values_only=mode == "file", remember=mode != "file")
+                        result, warning = await _write_with_preset(
+                            candidate, mission, text, write, _posted_preset(form, f".{index}"))
                         ok = result.ok
-                        if ok:
+                        if warning:
+                            message, ok = warning, False
+                        elif ok:
                             message = IMPORT_READY if current.present else i18n._("Created")
                         elif result.status in ("stale", "already_present"):
                             message = IMPORT_STALE
@@ -4470,7 +4613,7 @@ def add_routes(router: APIRouter) -> APIRouter:
             except psycopg.errors.LockNotAvailable:
                 message = i18n.translate(request, CONFIG_WRITE_LOCKED)
             except (OSError, RuntimeError, ValueError) as error:
-                message = _say_translate(request, IMPORT_FAILED, error=str(error))
+                message = _say_translate(request, IMPORT_FAILED, error=i18n.translate(request, str(error)))
             edit = _editor_url(request, candidate, missions.ConfigTarget(variant)) if ok else ""
             if applying and ok and not multi:
                 notice = i18n.translate(request, message)

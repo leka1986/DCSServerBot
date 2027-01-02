@@ -13431,3 +13431,57 @@ msgstr "Valeur"
 
 msgid "Remove entry"
 msgstr "Supprimer l'entrée"
+
+msgid "Download Config"
+msgstr "Télécharger la config"
+
+msgid "Deselect"
+msgstr "Désélectionner"
+
+msgid "Save to"
+msgstr "Enregistrer dans"
+
+msgid "Save instance only"
+msgstr "Instance uniquement"
+
+msgid "Also update"
+msgstr "Mettre aussi à jour"
+
+msgid "Save as new preset…"
+msgstr "Enregistrer comme nouveau préréglage…"
+
+msgid "Update from editor"
+msgstr "Mettre à jour depuis l’éditeur"
+
+msgid "Update from saved Config"
+msgstr "Mettre à jour depuis la config enregistrée"
+
+msgid "Store your edits without saving the instance. Save or discard edits before applying a preset."
+msgstr "Enregistrez vos modifications sans modifier l’instance. Enregistrez ou annulez les modifications avant d’appliquer un préréglage."
+
+#, python-brace-format
+msgid "Updated preset {name}."
+msgstr "Préréglage {name} mis à jour."
+
+#, python-brace-format
+msgid "Renamed preset to {name}."
+msgstr "Préréglage renommé en {name}."
+
+msgid "Config saved. The preset action failed. Check Presets before trying again."
+msgstr "Config enregistrée. L’opération sur le préréglage a échoué. Vérifiez les préréglages avant de réessayer."
+
+msgid "A preset with that name already exists."
+msgstr "Un préréglage porte déjà ce nom."
+
+msgid "This Config already has three presets."
+msgstr "Cette config contient déjà trois préréglages."
+
+msgid "Choose a preset name of up to 48 letters, numbers, spaces, hyphens or underscores."
+msgstr "Utilisez au maximum 48 lettres, chiffres, espaces, traits d’union ou tirets bas pour le nom du préréglage."
+
+#, python-brace-format
+msgid "Apply preset {name} to the saved Config? This will overwrite the current settings."
+msgstr "Appliquer le préréglage {name} à la Config enregistrée ? Les réglages actuels seront écrasés."
+
+msgid "The active preset changed. Review the changes again."
+msgstr "Le préréglage actif a changé. Vérifiez à nouveau les modifications."

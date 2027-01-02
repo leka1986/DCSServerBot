@@ -1,13 +1,32 @@
-{% extends "base.html" %}
+{% if not draft %}{% extends "base.html" %}
 {% block title %}{{ _(page_title) }} — DCSServerBot{% endblock %}
+{% endif %}
 {% block head %}
 <style>
   .fh-new-preset { display:flex; flex-wrap:wrap; align-items:flex-end; gap:.8rem; }
   .fh-new-preset label { display:grid; gap:.45rem; width:min(26rem,100%); min-width:0; }
   .fh-new-preset .cfg-input { min-width:0; padding-block:8px; font-size:12.5px; }
+  .fh-preset-actions { display:flex; flex-wrap:wrap; align-items:start; gap:.5rem; }
+  .fh-preset-actions form { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; }
+  .fh-preset-actions details[open] form { margin-top:.5rem; }
+  .fh-preset-actions .cfg-input { width:min(16rem,100%); }
+  [data-preset-list] > .card { margin-bottom:.8rem; }
+  [data-preset-list] > [role=status]:empty { display:none; }
+  .fh-preset-table td:first-child { overflow-wrap:anywhere; white-space:normal; }
+  @media (max-width:640px) {
+    .fh-preset-table thead { display:none; }
+    .fh-preset-table td { display:block; padding-block:.4rem; }
+    .fh-preset-actions details { max-width:100%; }
+  }
 </style>
 {% endblock %}
 {% block content %}
+{% if draft %}
+<div data-preset-list data-active="{{ active_preset }}" data-version="{{ active_revision }}" data-full="{{ '0' if can_add else '1' }}">
+  <h2>{{ _(page_title) }}</h2>
+  <p>{{ _("Store your edits without saving the instance. Save or discard edits before applying a preset.") }}</p>
+  <p role="status"></p>
+{% else %}
 {% from "foothold/_messages.html" import messages with context %}
 {{ messages('preset') }}
 <div class="page-head">
@@ -15,6 +34,8 @@
   <div class="sub">{{ _(lead) }}</div>
 </div>
 {% include "_notice.html" %}
+{% endif %}
+<p><b>{{ server_value }}</b> · {{ instance_name }} · <code>{{ config_path }}</code></p>
 {% macro targets() %}
 <input type="hidden" name="{{ csrf_field }}" value="{{ csrf_token }}">
 <input type="hidden" name="{{ server_param }}" value="{{ server_value }}">
@@ -29,23 +50,48 @@
       <input type="hidden" name="preset_name" value="{{ confirmation.name }}">
       <input type="hidden" name="preset_revision" value="{{ confirmation.revision }}">
       <p>{{ say(confirmation_text) }}</p>
-      <a class="btn" href="{{ presets_url }}">{{ _(text.back) }}</a>
+      <a class="btn" href="{{ presets_url }}">{{ _("Cancel") }}</a>
+      {% if confirm_apply %}
+      <input type="hidden" name="confirm_apply" value="1">
+      <button class="btn primary" type="submit" name="preset_action" value="apply">{{ _("Apply changes") }}</button>
+      {% else %}
       <button class="btn danger" type="submit" name="preset_action" value="remove">{{ _(text.confirm) }}</button>
+      {% endif %}
     </form>
     {% elif presets %}
-    <div class="cfg-tbl"><table>
-      <thead><tr><th>{{ _(text.name) }}</th><th>{{ _(text.apply) }}</th><th>{{ _(text.remove) }}</th></tr></thead>
+    <div class="cfg-tbl fh-preset-table"><table>
+      <thead><tr><th>{{ _(text.name) }}</th><th>{{ _("Actions") }}</th></tr></thead>
       <tbody>
         {% for preset in presets %}
         <tr>
-          <td>{{ preset.name }}</td>
-          <td><form method="post" action="{{ presets_path }}">
-            {{ targets() }}
-            <input type="hidden" name="preset_name" value="{{ preset.name }}">
-            <input type="hidden" name="preset_revision" value="{{ preset.revision }}">
-            <button class="btn" type="submit" name="preset_action" value="apply">{{ _(text.apply) }}</button>
-          </form></td>
-          <td><a class="btn" href="{{ presets_url }}&amp;remove={{ preset.name | urlencode }}">{{ _(text.remove) }}</a></td>
+          <td>{{ preset.name }} {% if preset.name == active_preset %}<span class="badge">{{ _("Active") }}</span>{% endif %}</td>
+          <td><div class="fh-preset-actions">
+          {% if draft %}
+          <button class="btn" type="button" value="apply" disabled>{{ _(text.apply) }}</button>
+          {% else %}
+          <a class="btn" href="{{ presets_url }}&amp;apply={{ preset.name | urlencode }}">{{ _(text.apply) }}</a>
+          {% endif %}
+          <details>
+            <summary class="btn">{{ _("Update") }}</summary>
+            <form method="post" action="{{ presets_path }}">
+              {{ targets() }}
+              <input type="hidden" name="preset_name" value="{{ preset.name }}">
+              <input type="hidden" name="preset_revision" value="{{ preset.revision }}">
+              <button class="btn primary" type="submit" name="preset_action" value="update">{{ _("Update from editor") if draft else _("Update from saved Config") }}</button>
+            </form>
+          </details>
+          <details>
+            <summary class="btn">{{ _("Rename") }}</summary>
+            <form method="post" action="{{ presets_path }}">
+              {{ targets() }}
+              <input type="hidden" name="preset_name" value="{{ preset.name }}">
+              <input type="hidden" name="preset_revision" value="{{ preset.revision }}">
+              <input class="cfg-input" name="new_name" value="{{ preset.name }}" aria-label="{{ _(text.name) }}" maxlength="48" required>
+              <button class="btn primary" type="submit" name="preset_action" value="rename">{{ _("Rename") }}</button>
+            </form>
+          </details>
+          <a class="btn" href="{{ presets_url }}&amp;remove={{ preset.name | urlencode }}">{{ _(text.remove) }}</a>
+          </div></td>
         </tr>
         {% endfor %}
       </tbody>
@@ -61,13 +107,21 @@
     <form class="fh-new-preset" method="post" action="{{ presets_path }}" data-fh-validation>
       {{ targets() }}
       <label>{{ _(text.name) }}
-        <input class="cfg-input" name="preset_name" maxlength="48" required>
+        <input class="cfg-input" name="preset_name" maxlength="48" required
+               title="{{ _('Choose a preset name of up to 48 letters, numbers, spaces, hyphens or underscores.') }}">
       </label>
       <button class="btn primary" type="submit" name="preset_action" value="save">{{ _(text.save) }}</button>
     </form>
   </div>
 </div>
+{% elif not confirmation %}
+<p>{{ _("This Config already has three presets.") }}</p>
 {% endif %}
+{% if draft %}
+<button type="button" class="btn" data-close-presets>{{ _(text.back) }}</button>
+</div>
+{% else %}
 <div class="cfg-tools"><a class="btn" href="{{ editor_url }}">{{ _(text.back) }}</a></div>
+{% endif %}
 {% endblock %}
-{% block scripts %}<script src="{{ script_src }}" defer></script>{% endblock %}
+{% if not draft %}{% block scripts %}<script src="{{ script_src }}" defer></script>{% endblock %}{% endif %}

@@ -1820,6 +1820,83 @@ async def test_inline_save_keeps_the_view_and_resets_discard_to_the_written_conf
 
 
 @pytest.mark.asyncio
+async def test_preset_dialog_keeps_edits_and_save_bar_targets_the_selected_preset(config_dir):
+    ensure_playwright_browser()
+    from playwright.async_api import async_playwright
+    from test_foothold_missions import FakeNode as Storage
+    from test_webui_foothold import SYNTHETIC
+
+    server, _ = _cluster()
+    path = f"{server.instance.home}/Missions/Saves/Foothold Config.lua"
+    server.node = Storage({path: SYNTHETIC.encode()}, name=server.node.name)
+    app = _app(config_dir, [server])
+    async with asgi_client(app) as http, async_playwright() as driver:
+        await sign_in(http, "hoster")
+        editor = await http.get(foothold_page.EDITOR_PATH, params=dict(server=server.name, config="Normal"))
+        markup = re.sub(r"<script\b.*?</script>|<link\b[^>]*>", "", editor.text, flags=re.S)
+        markup = markup.replace("</head>", "<style>" + _shipped_css() + "</style></head>")
+        browser = await driver.chromium.launch()
+        page = await browser.new_page()
+        page.set_default_timeout(5000)
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+
+        async def route_request(route):
+            req = route.request
+            response = await http.request(req.method, req.url.split("https://test")[1],
+                                          content=req.post_data_buffer, headers={
+                                              k: v for k, v in req.headers.items() if k in ("content-type", "accept")})
+            await route.fulfill(status=response.status_code, content_type=response.headers["content-type"],
+                                body=response.content)
+
+        await page.route("**/foothold/**", route_request)
+        await page.set_content(markup.replace("<head>", '<head><base href="https://test/">'))
+        await page.add_script_tag(path=str(Path(foothold_page.__file__).parent / "static" / "foothold.js"))
+        number = page.locator('[name="f.BoundedNumber"]')
+        dest = page.locator('[name="save_destination"]')
+        await number.fill("6")
+        assert await dest.is_hidden()
+        await page.locator('[data-presets]').click()
+        dialog = page.locator("dialog[open]")
+        await dialog.locator('[name="preset_name"]').fill("Practice")
+        await dialog.locator('button[value="save"]').click()
+        await dialog.locator('[data-active="Practice"]').wait_for()
+        assert await dialog.locator('button[value="apply"]').is_disabled()
+        await dialog.locator('[data-close-presets]').click()
+        assert server.node.files[path] == SYNTHETIC.encode() and await number.input_value() == "6"
+        assert await dest.input_value() == "instance"
+        await page.set_viewport_size({"width": 390, "height": 844})
+        assert await page.locator(".cfg-foot").evaluate("el => el.scrollWidth <= el.clientWidth")
+        await page.set_viewport_size({"width": 1280, "height": 800})
+        await number.fill("7")
+        preset = path.rsplit("/", 1)[0] + "/Foothold Presets/Normal/Practice.lua"
+        server.node.files[preset] += b"\n-- another admin\n"
+        await dest.select_option("both")
+        await page.locator(".cfg-save").click()
+        await page.locator('[data-save-status][data-state="error"]').wait_for()
+        assert server.node.files[path] == SYNTHETIC.encode()
+        await page.locator('[data-presets]').click()
+        await dialog.locator('[data-close-presets]').click()
+        assert await number.input_value() == "7" and await dest.input_value() == "instance"
+        await dest.select_option("both")
+        await page.locator(".cfg-save").click()
+        await page.locator('[data-save-status][data-state="saved"]').wait_for()
+        assert b"BoundedNumber = 7" in server.node.files[path] == server.node.files[preset]
+        assert await dest.is_hidden()
+        await number.fill("8")
+        await dest.select_option("create")
+        await page.locator('[name="new_preset"]').fill("Other")
+        await page.locator('[name="new_preset"]').press("Enter")
+        await page.locator('[name="active_name"][value="Other"]').wait_for(state="attached")
+        assert b"BoundedNumber = 8" in server.node.files[path] != server.node.files[preset]
+        await number.fill("9")
+        await page.locator(".cfg-save").click()
+        await page.locator('[name="active_name"][value=""]').wait_for(state="attached")
+        assert b"BoundedNumber = 9" in server.node.files[path] and not errors
+        await browser.close()
+
+
+@pytest.mark.asyncio
 async def test_inline_save_refreshes_weapon_badges_only_when_catalog_changes(config_dir, monkeypatch, request):
     import hashlib
     import json

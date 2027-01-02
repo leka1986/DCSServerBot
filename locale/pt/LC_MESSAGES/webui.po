@@ -13071,3 +13071,57 @@ msgstr "Valor"
 
 msgid "Remove entry"
 msgstr "Remover entrada"
+
+msgid "Download Config"
+msgstr "Baixar configuração"
+
+msgid "Deselect"
+msgstr "Desmarcar"
+
+msgid "Save to"
+msgstr "Salvar em"
+
+msgid "Save instance only"
+msgstr "Salvar apenas na instância"
+
+msgid "Also update"
+msgstr "Atualizar também"
+
+msgid "Save as new preset…"
+msgstr "Salvar como nova predefinição…"
+
+msgid "Update from editor"
+msgstr "Atualizar pelo editor"
+
+msgid "Update from saved Config"
+msgstr "Atualizar pela configuração salva"
+
+msgid "Store your edits without saving the instance. Save or discard edits before applying a preset."
+msgstr "Armazene as alterações sem salvar a instância. Salve ou descarte as alterações antes de aplicar uma predefinição."
+
+#, python-brace-format
+msgid "Updated preset {name}."
+msgstr "Predefinição {name} atualizada."
+
+#, python-brace-format
+msgid "Renamed preset to {name}."
+msgstr "Predefinição renomeada para {name}."
+
+msgid "Config saved. The preset action failed. Check Presets before trying again."
+msgstr "Configuração salva. A ação na predefinição falhou. Confira as predefinições antes de tentar novamente."
+
+msgid "A preset with that name already exists."
+msgstr "Já existe uma predefinição com esse nome."
+
+msgid "This Config already has three presets."
+msgstr "Esta configuração já tem três predefinições."
+
+msgid "Choose a preset name of up to 48 letters, numbers, spaces, hyphens or underscores."
+msgstr "Use até 48 letras, números, espaços, hífens ou sublinhados no nome da predefinição."
+
+#, python-brace-format
+msgid "Apply preset {name} to the saved Config? This will overwrite the current settings."
+msgstr "Aplicar a predefinição {name} à configuração salva? As configurações atuais serão substituídas."
+
+msgid "The active preset changed. Review the changes again."
+msgstr "A predefinição ativa mudou. Revise as alterações novamente."

@@ -9,6 +9,7 @@
   .fh-file { padding:1.1rem; justify-content:space-between; }
   .fh-file + .fh-file { border-top:1px solid var(--line); }
   .fh-file b { overflow-wrap:anywhere; }
+  .fh-links .fh-download { color:var(--accent); padding-inline:.7rem; }
   .fh-configs small { display:block; color:var(--text-2); margin-top:.32rem; }
   .fh-configs .fh-manage { color:inherit; text-decoration:none; }
   .fh-configs .fh-manage:hover { background:var(--nav-active); }
@@ -131,6 +132,15 @@
           <div class="fh-links">
             {% if file.present %}
             <a class="btn primary" href="{{ file.open_url }}">{{ _(text.open_editor) }}</a>
+            {% if can_write %}
+            <a class="btn fh-download" href="{{ file.download_url }}" download="{{ file.filename }}"
+               title="{{ _('Download Config') }}" aria-label="{{ _('Download Config') }} · {{ file.filename }}">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                   stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>
+              </svg>
+            </a>
+            {% endif %}
             {% elif can_write %}
             <a class="btn" href="{{ file.create_url }}">{{ _("Create from mission") }}</a>
             <a class="btn" href="{{ file.import_url }}">{{ _("Import from file") }}</a>

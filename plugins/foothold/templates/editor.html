@@ -4,7 +4,13 @@
 {% block head %}
 <style>
   #foothold-form [hidden] { display:none !important; }
-  #foothold-form .cfg-foot-actions { display:flex; align-items:center; gap:.8rem; margin-left:auto; max-width:100%; }
+  #foothold-form .cfg-foot-actions { display:flex; flex-wrap:wrap; align-items:center; gap:.8rem; margin-left:auto; max-width:100%; }
+  #foothold-form .fh-preset-control { width:auto; min-width:0; max-width:min(100%,26rem); text-overflow:ellipsis; }
+  #foothold-form [data-preset-name], #foothold-form [data-presets] { overflow-wrap:anywhere; }
+  .fh-preset-dialog { width:min(52rem,92vw); max-height:90vh; padding:1.2rem; background:var(--ground); color:var(--text); border:1px solid var(--line); border-radius:12px; }
+  .fh-preset-dialog::backdrop { background:#0009; }
+  .fh-preset-dialog [role=status] { color:var(--ok); }
+  .fh-preset-dialog [role=status].error { color:var(--danger); }
   #foothold-form [data-jump-top] { flex:none; width:2rem; height:2rem; padding:0; }
   @media (max-width:480px) {
     #foothold-form .cfg-foot-actions { gap:.4rem; }
@@ -302,8 +308,7 @@
         <button type="button" data-config-review-url="{{ import_url }}" data-config-review-pending="{{ _(text.restore_pending) }}">{{ _("Update from Config File…") }}</button>
       </div>
     </div>
-    <button class="btn" type="button" data-config-review-url="{{ presets_url }}"
-            data-config-review-pending="{{ _(text.restore_pending) }}">{{ _(text.presets) }}</button>
+    <button class="btn" type="button" data-presets="{{ presets_url }}">{{ _(text.presets) }}<span>{% if active_preset %} · {{ active_preset }}{% endif %}</span></button>
     <button class="btn" type="submit" data-validate formaction="{{ validate_path }}">{{ _(text.validate) }}</button>
     <button class="btn" type="button" data-config-review-url="{{ restore_url }}"
             data-config-review-pending="{{ _(text.restore_pending) }}">{{ _(text.restore) }}</button>
@@ -1056,9 +1061,19 @@
     <span class="cfg-foot-n"><span data-pending-summary>{{ _(text.no_pending) }}</span>
       <span class="cfg-foot-brk" data-pending-break hidden></span></span>
     <span class="fh-editing">{{ _("Editing") }} <b>{{ server.instance }}</b> · <b>{{ server.name }}</b></span>
+    {% if can_write %}<span data-preset-name{% if not active_preset %} hidden{% endif %}>· <span data-detach hidden>{{ _("Deselect") }}</span> <b>{{ active_preset }}</b></span>{% endif %}
     <span class="spacer"></span>
     <span class="cfg-foot-actions">
       {% if can_write %}
+      <input type="hidden" name="active_name" value="{{ active_preset }}">
+      <input type="hidden" name="active_revision" value="{{ active_revision }}">
+      <select class="cfg-input fh-preset-control" name="save_destination" aria-label="{{ _('Save to') }}" hidden>
+        <option value="instance">{{ _("Save instance only") }}</option>
+        <option value="both" data-label="{{ _('Also update') }}">{{ _("Also update") }} “{{ active_preset }}”</option>
+        <option value="create" data-label="{{ _('Save as new preset…') }}"{% if preset_full %} disabled{% endif %}>{{ _("Save as new preset…") }}{% if preset_full %} (3/3){% endif %}</option>
+      </select>
+      <input class="cfg-input fh-preset-control" name="new_preset" maxlength="48" required disabled hidden
+             aria-label="{{ _('Preset name') }}" placeholder="{{ _('Preset name') }}">
       <button class="cfg-save btn" type="submit" formaction="{{ save_path }}" disabled>{{ _(text.save) }}</button>
       {% if has_additions %}
       <button class="btn" type="submit" name="review_additions" value="1" formnovalidate>{{ _("Mark additions as reviewed") }}</button>

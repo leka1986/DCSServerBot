@@ -13051,3 +13051,57 @@ msgstr "Wartość"
 
 msgid "Remove entry"
 msgstr "Usuń wpis"
+
+msgid "Download Config"
+msgstr "Pobierz konfigurację"
+
+msgid "Deselect"
+msgstr "Odznacz"
+
+msgid "Save to"
+msgstr "Zapisz w"
+
+msgid "Save instance only"
+msgstr "Zapisz tylko w instancji"
+
+msgid "Also update"
+msgstr "Zaktualizuj też"
+
+msgid "Save as new preset…"
+msgstr "Zapisz jako nowy szablon…"
+
+msgid "Update from editor"
+msgstr "Aktualizuj z edytora"
+
+msgid "Update from saved Config"
+msgstr "Aktualizuj z zapisanej konfiguracji"
+
+msgid "Store your edits without saving the instance. Save or discard edits before applying a preset."
+msgstr "Zapisz zmiany bez zapisywania instancji. Przed zastosowaniem szablonu zapisz lub odrzuć zmiany."
+
+#, python-brace-format
+msgid "Updated preset {name}."
+msgstr "Zaktualizowano szablon {name}."
+
+#, python-brace-format
+msgid "Renamed preset to {name}."
+msgstr "Zmieniono nazwę szablonu na {name}."
+
+msgid "Config saved. The preset action failed. Check Presets before trying again."
+msgstr "Zapisano konfigurację. Operacja na szablonie nie powiodła się. Sprawdź szablony przed ponowną próbą."
+
+msgid "A preset with that name already exists."
+msgstr "Szablon o tej nazwie już istnieje."
+
+msgid "This Config already has three presets."
+msgstr "Ta konfiguracja ma już trzy szablony."
+
+msgid "Choose a preset name of up to 48 letters, numbers, spaces, hyphens or underscores."
+msgstr "Nazwa szablonu może zawierać do 48 liter, cyfr, spacji, łączników lub podkreśleń."
+
+#, python-brace-format
+msgid "Apply preset {name} to the saved Config? This will overwrite the current settings."
+msgstr "Zastosować szablon {name} do zapisanej konfiguracji? Bieżące ustawienia zostaną nadpisane."
+
+msgid "The active preset changed. Review the changes again."
+msgstr "Aktywny szablon uległ zmianie. Ponownie sprawdź zmiany."

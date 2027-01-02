@@ -582,6 +582,107 @@
   var breakdown = form.querySelector('[data-pending-break]');
   var discardButton = form.querySelector('[data-discard]');
   var saveStatus = form.querySelector('[data-save-status]');
+  var destination = form.querySelector('[name="save_destination"]');
+  var newPreset = form.querySelector('[name="new_preset"]');
+  var activeName = form.querySelector('[name="active_name"]');
+  var presets = form.querySelector('[data-presets]');
+  function showDestination(pending) {
+    if (!destination) return;
+    pending = pending && !!activeName.value;
+    if (!pending) {
+      destination.value = 'instance';
+      newPreset.value = '';
+    }
+    destination.hidden = !pending;
+    newPreset.disabled = newPreset.hidden = !pending || destination.value !== 'create';
+    form.querySelector('[data-detach]').hidden = !pending || destination.value !== 'instance';
+  }
+  if (destination) destination.addEventListener('change', function () {
+    showDestination(true);
+    if (!newPreset.hidden) newPreset.focus();
+  });
+  if (newPreset) newPreset.addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter' || e.isComposing) return;
+    e.preventDefault();
+    if (!saveButton.disabled) form.requestSubmit(saveButton);
+  });
+  if (presets) presets.addEventListener('click', async function () {
+    if (!saveButton || saveButton.disabled) {
+      window.location.assign(presets.dataset.presets);
+      return;
+    }
+    // Keep the draft in its original form. The dialog reuses the saved preset actions.
+    var dialog = document.createElement('dialog');
+    dialog.className = 'fh-preset-dialog';
+    dialog.setAttribute('aria-label', presets.textContent);
+    document.body.append(dialog);
+    dialog.addEventListener('close', function () { dialog.remove(); });
+    dialog.addEventListener('cancel', function (e) { if (dialog.inert) e.preventDefault(); });
+    async function load(url, message) {
+      var response = await fetch(url + '&draft=1', {redirect:'error'});
+      if (!response.ok) throw new Error();
+      dialog.innerHTML = await response.text();
+      var list = dialog.querySelector('[data-preset-list]');
+      if (!list) throw new Error();
+      if (message) list.querySelector('[role=status]').textContent = message;
+      var name = list.dataset.active;
+      var revision = form.querySelector('[name="active_revision"]');
+      var changed = activeName.value !== name || revision.value !== list.dataset.version;
+      activeName.value = name;
+      revision.value = list.dataset.version;
+      presets.querySelector('span').textContent = name ? ' · ' + name : '';
+      form.querySelector('[data-preset-name]').hidden = !name;
+      form.querySelector('[data-preset-name] b').textContent = name;
+      var both = destination.options[1], create = destination.options[2];
+      both.textContent = both.dataset.label + ' “' + name + '”';
+      create.disabled = list.dataset.full === '1';
+      create.textContent = create.dataset.label + (create.disabled ? ' (3/3)' : '');
+      // Require a fresh choice before writing a preset another admin changed.
+      if (message || (changed && destination.value === 'both') || (create.disabled && destination.value === 'create')) {
+        destination.value = 'instance';
+      }
+      if (message) newPreset.value = '';
+      if (changed) saveStatus.hidden = true;
+      showDestination(true);
+    }
+    async function run(work) {
+      dialog.inert = true;
+      try {
+        await work();
+      } catch {
+        dialog.close();
+        showSaveStatus(saveStatus, 'error', saveStatus.dataset.failed);
+      } finally {
+        dialog.inert = false;
+      }
+    }
+    dialog.addEventListener('click', function (e) {
+      if (e.target.closest('[data-close-presets]')) dialog.close();
+      var link = e.target.closest('a');
+      if (!link) return;
+      e.preventDefault();
+      run(function () { return load(link.href); });
+    });
+    dialog.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var data = new URLSearchParams(new FormData(form));
+      var action = new FormData(e.target, e.submitter);
+      ['preset_name', 'new_name', 'preset_revision', 'preset_action'].forEach(function (key) {
+        if (action.has(key)) data.set(key, action.get(key));
+      });
+      data.set('preset_draft', '1');
+      run(async function () {
+        var response = await fetch(e.target.action, {method:'POST', body:data, redirect:'error'});
+        var result = await response.json();
+        if (result.ok) return load(presets.dataset.presets, result.message);
+        var status = dialog.querySelector('[role=status]');
+        status.className = 'error';
+        status.textContent = result.message;
+      });
+    });
+    dialog.showModal();
+    await run(function () { return load(presets.dataset.presets); });
+  });
   var scroller = scrollPanel || document.scrollingElement;
   if (footer && saveStatus) {
     var lastTop = scroller.scrollTop;
@@ -631,7 +732,7 @@
         if (metadata && !next.querySelector('#fh-weapon-search')) next.prepend(metadata);
         lifetime.abort();
         replaceEditor(form, next, scroller, bindEditor);
-        showSaveStatus(next.querySelector('[data-save-status]'), 'saved');
+        showSaveStatus(next.querySelector('[data-save-status]'), result.warning ? 'error' : 'saved', result.warning);
       } catch {
         showSaveStatus(saveStatus, 'error', saveStatus.dataset.failed);
       } finally {
@@ -851,6 +952,7 @@
       }
     });
     if (saveButton) saveButton.disabled = total === 0 || form.hasAttribute('aria-busy');
+    showDestination(total > 0);
     if (saveStatus && !form.hasAttribute('aria-busy')) saveStatus.hidden = true;
     if (footer && total) footer.removeAttribute('data-tucked');
     if (reviewedButton) reviewedButton.disabled = total !== 0;

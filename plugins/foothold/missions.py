@@ -548,16 +548,91 @@ async def read_preset(server, mission: MissionInfo, name: str) -> TargetText:
                                                    _preset_name(name) + ".lua"))
 
 
+def preset_lock(server, mission):
+    """Keep the editor and preset page in sync for this instance and Config variant."""
+    key = (server.node.name, _posix(_preset_directory(server, mission)).casefold())
+    return _CONFIG_WRITE_LOCKS.setdefault(key, asyncio.Lock())
+
+
+async def active_preset_name(server, mission) -> str:
+    # Membership is explicit. Equal file contents do not reactivate a detached preset.
+    path = _join(_preset_directory(server, mission), "active.txt")
+    try:
+        raw = await server.node.read_file(path)
+        if not raw or len(raw) > 48:
+            return ""
+        return _preset_name(raw.decode("ascii"))
+    except (FileNotFoundError, ValueError):
+        return ""
+
+
+async def selected_preset(server, mission) -> tuple[str, TargetText | None]:
+    name = await active_preset_name(server, mission)
+    if name:
+        preset = await read_preset(server, mission, name)
+        if preset.present:
+            return name, preset
+    return "", None
+
+
+async def active_preset(server, mission) -> tuple[str, str]:
+    name, preset = await selected_preset(server, mission)
+    return name, preset.revision if preset else ""
+
+
+async def select_preset(server, mission, name: str) -> None:
+    path = _join(_preset_directory(server, mission), "active.txt")
+    if not name:
+        await server.node.remove_file(glob.escape(path))
+        return
+    status = await _write_bytes(server.node, path, _preset_name(name).encode("ascii"),
+                                overwrite=True, suffix=".txt")
+    if not _upload_ok(status):
+        raise OSError(_status_label(status))
+
+
+async def _preset_conflict(server, mission, name: str, *, creating=True) -> tuple[str, str] | None:
+    existing = await list_presets(server, mission)
+    if name.casefold() in {item.casefold() for item in existing}:
+        return "already_present", "A preset with that name already exists."
+    if creating and len(existing) >= 3:
+        return "limit", "This Config already has three presets."
+    return None
+
+
+async def check_preset_name(server, mission, name: str, *, creating=True) -> str:
+    name = _preset_name(name)
+    if conflict := await _preset_conflict(server, mission, name, creating=creating):
+        raise ValueError(conflict[1])
+    return name
+
+
+async def rename_preset(server, mission, preset: TargetText, name: str) -> str:
+    new = await check_preset_name(server, mission, name, creating=False)
+    path = _join(_preset_directory(server, mission), new + ".lua")
+    await server.node.rename_file(preset.path, path)
+    return new
+
+
+async def update_preset(server, preset: TargetText, text: str) -> bool:
+    if not preset.revision:
+        return False
+    status = await _write_bytes(server.node, preset.path, text.encode("utf-8"), overwrite=True,
+                                expected_revision=preset.revision)
+    if status == "stale":
+        return False
+    if not _upload_ok(status):
+        raise OSError(_status_label(status))
+    return True
+
+
 async def save_preset(server, mission: MissionInfo, name: str, target: TargetText) -> WriteResult:
     preset = _preset_name(name)
     directory = _preset_directory(server, mission)
     path = _join(directory, preset + ".lua")
     async with _PRESET_WRITE_LOCK:
-        existing = await list_presets(server, mission)
-        if preset.casefold() in {item.casefold() for item in existing}:
-            return WriteResult(ok=False, path=path, status="already_present", error="A preset with that name already exists.")
-        if len(existing) >= 3:
-            return WriteResult(ok=False, path=path, status="limit", error="This Config already has three presets.")
+        if conflict := await _preset_conflict(server, mission, preset):
+            return WriteResult(ok=False, path=path, status=conflict[0], error=conflict[1])
         await server.node.create_directory(directory)
         status = await _write_bytes(server.node, path, target.text.encode("utf-8"), overwrite=False)
     return WriteResult(ok=_upload_ok(status), path=path, status=_status_label(status))
@@ -585,9 +660,12 @@ def _write_temp_file(data: bytes, suffix: str) -> str:
     return tmp
 
 
-async def _write_bytes(node, target: str, data: bytes, *, overwrite: bool, suffix: str = ".lua"):
+async def _write_bytes(node, target: str, data: bytes, *, overwrite: bool, suffix: str = ".lua",
+                       expected_revision: str | None = None):
     tmp = await asyncio.to_thread(_write_temp_file, data, suffix)
     try:
+        if expected_revision is not None and (await _read_text_file(node, target)).revision != expected_revision:
+            return "stale"
         return await node.write_file(target, tmp, overwrite=overwrite)
     finally:
         try:

@@ -17599,3 +17599,57 @@ msgstr "Значение"
 
 msgid "Remove entry"
 msgstr "Удалить запись"
+
+msgid "Download Config"
+msgstr "Скачать конфиг"
+
+msgid "Deselect"
+msgstr "Снять выбор"
+
+msgid "Save to"
+msgstr "Сохранить в"
+
+msgid "Save instance only"
+msgstr "Только в экземпляре"
+
+msgid "Also update"
+msgstr "Также обновить"
+
+msgid "Save as new preset…"
+msgstr "Сохранить как новый пресет…"
+
+msgid "Update from editor"
+msgstr "Обновить из редактора"
+
+msgid "Update from saved Config"
+msgstr "Обновить из сохранённого конфига"
+
+msgid "Store your edits without saving the instance. Save or discard edits before applying a preset."
+msgstr "Сохраните изменения в пресете без записи в экземпляр. Перед применением пресета сохраните или отмените изменения."
+
+#, python-brace-format
+msgid "Updated preset {name}."
+msgstr "Пресет {name} обновлён."
+
+#, python-brace-format
+msgid "Renamed preset to {name}."
+msgstr "Пресет переименован в {name}."
+
+msgid "Config saved. The preset action failed. Check Presets before trying again."
+msgstr "Конфиг сохранён. Операция с пресетом не удалась. Проверьте пресеты перед повторной попыткой."
+
+msgid "A preset with that name already exists."
+msgstr "Пресет с таким именем уже существует."
+
+msgid "This Config already has three presets."
+msgstr "В этом конфиге уже три пресета."
+
+msgid "Choose a preset name of up to 48 letters, numbers, spaces, hyphens or underscores."
+msgstr "Используйте до 48 латинских букв, цифр, пробелов, дефисов или знаков подчёркивания в имени пресета."
+
+#, python-brace-format
+msgid "Apply preset {name} to the saved Config? This will overwrite the current settings."
+msgstr "Применить пресет {name} к сохранённому конфигу? Текущие настройки будут перезаписаны."
+
+msgid "The active preset changed. Review the changes again."
+msgstr "Активный пресет изменился. Проверьте изменения ещё раз."

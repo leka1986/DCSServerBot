@@ -565,6 +565,8 @@ class Plan:
     new_scripts: dict = field(default_factory=dict)
     new_rules: tuple = ()
     warehouse_links: frozenset[tuple[int, str]] = frozenset()
+    sound_rules: dict = field(default_factory=dict)
+    removed_sounds: frozenset[str] = frozenset()
 
     def output_scripts(self, archive):
         # References in discarded local scripts cannot affect the updated mission.
@@ -724,13 +726,16 @@ def prepare(rule: Transition, source: bytes, target: bytes, *, manual=False, use
             roster = zlib.compress(original, 1)
             static_count = static_aircraft(section)
         protected = waypoint_merge.without_formations if waypoint_merge else lambda doc: doc
+        sounds = {i: (row["actions"], a["trig"]["actions"][i]) for i, row in a.get("trigrules", {}).items()
+                  if row.get("actions") and all(action.get("predicate") == "a_out_sound_g"
+                                                for action in row["actions"].values())}
         return Plan(rule, refs, hashes, statics, _protected(protected(a), statics), _protected(protected(b), statics),
                     spans(planes), spans(changed), blobs, prior_configs,
                     last_rule=max(a.get("trigrules", {}), default=0), aircraft_slots=_aircraft_slots(a, b),
                     source_mission=roster, static_aircraft=static_count,
                     waypoint_merge=waypoint_merge, waypoint_only=waypoint_only, legacy_alias=alias,
                     removed_zones=removed_zones, retired_units=frozenset(retired_units),
-                    managed_scripts=frozenset(managed_scripts),
+                    managed_scripts=frozenset(managed_scripts), sound_rules=sounds,
                     renames=renames, new_scripts=added, new_rules=new_rules, warehouse_links=links)
 
 
@@ -741,6 +746,18 @@ def _player_bindings(refs, plan, entries, hashes, *, manual=False, slots=None):
     bound = set(slots.values()) if slots else set()
     extra = set()
     for k, name in plan.resources.items():
+        # The release pair was verified in prepare(). Keep local sound edits in the copy,
+        # including a deleted sound and its removed mapResource entry.
+        path = ROOT + name
+        if missionlinks.audio(path) and path in plan.hashes:
+            hashes[path] = plan.hashes[path]
+            if k not in refs or k in bound:
+                continue
+            sound = ROOT + refs[k]
+            _check(missionlinks.audio(sound) and sound in entries, "Invalid replacement sound.")
+            if sound not in plan.hashes:
+                hashes.pop(sound, None)
+            continue
         if slots and k in slots:
             continue
         if not (k.startswith("ResKey_ImageBriefing_") and _image(name)):
@@ -748,6 +765,8 @@ def _player_bindings(refs, plan, entries, hashes, *, manual=False, slots=None):
     for k, name in refs.items():
         _check(isinstance(k, str) and isinstance(name, str), "Invalid resource table.")
         if k in bound or plan.resources.get(k) == name:
+            continue
+        if k in plan.resources and missionlinks.audio(ROOT + plan.resources[k]) and missionlinks.audio(ROOT + name):
             continue
         _check(name and not re.search(r'[/\\:\x00-\x1f]', name) and ROOT + name in entries,
                "Missing or ambiguous custom resource.")
@@ -764,6 +783,36 @@ def _player_bindings(refs, plan, entries, hashes, *, manual=False, slots=None):
         extra.add(k)
         hashes.pop(ROOT + name)
     return extra
+
+
+def _comparison_doc(doc, plan, slots):
+    """Compare DCS sound deletions in both trigger representations without editing the player's bytes."""
+    doc = missionlinks.normalized(doc, slots)
+    if not plan.removed_sounds:
+        return doc
+    rules = dict(doc.get("trigrules", {}))
+    compiled = dict(doc.get("trig", {}).get("actions", {}))
+    for i, (original, calls) in plan.sound_rules.items():
+        kept = {}
+        expected = calls
+        for index in sorted(original):
+            action = original[index]
+            if action["file"] not in plan.removed_sounds:
+                kept[len(kept) + 1] = action
+                continue
+            call = (f'a_out_sound_g({action["group"]}, getValueResourceByKey(\\"{action["file"]}\\"), '
+                    f'{action["start_delay"]});')
+            _check(call in expected, "Unrecognized sound trigger.")
+            expected = expected.replace(call, "", 1)
+        if len(kept) == len(original):
+            continue
+        _check(i in rules and _fingerprint(rules[i].get("actions")) == _fingerprint(kept)
+               and compiled.get(i) == expected, "Changed sound trigger.")
+        rules[i] = dict(rules[i], actions=original)
+        compiled[i] = calls
+    if plan.sound_rules:
+        return {**doc, "trigrules": rules, "trig": dict(doc["trig"], actions=compiled)}
+    return doc
 
 
 def _base_doc(doc, last, extra, delayed=None):
@@ -872,7 +921,7 @@ def _finish_patch(raw, doc, plan, extra, custom, delayed, roster, target, append
     saved_edits, _, _, _ = _take_aircraft(finished, plan.aircraft_slots, result, custom, manual=delayed is not None)
     _check(saved_edits == custom, "Aircraft settings mismatch.")
     saved_delays = {} if delayed is not None else None
-    base = missionlinks.normalized(_base_doc(finished, plan.last_rule, extra, saved_delays), slots)
+    base = _comparison_doc(_base_doc(finished, plan.last_rule, extra, saved_delays), plan, slots)
     _check(saved_delays == delayed, "Custom script timing changed.")
     if roster:
         from .missionroster import Roster
@@ -988,6 +1037,10 @@ def _review_or_build(plan: Plan, data: bytes, *, review: bool, manual: ManualCha
         else:
             _bindings(refs, change["scripts"])
         extra = _player_bindings(refs, plan, entries, hashes, manual=manual is not None, slots=slots)
+        removed = frozenset(k for k, name in plan.resources.items()
+                            if k not in refs and missionlinks.audio(ROOT + name))
+        if removed:
+            plan = replace(plan, removed_sounds=removed)
         _check(replacing <= entries.keys() and hashes == {k: v for k, v in plan.hashes.items() if k not in replacing},
                "Modified or missing script or mission resource.")
         replacements = {}
@@ -1059,7 +1112,7 @@ def _review_or_build(plan: Plan, data: bytes, *, review: bool, manual: ManualCha
             from . import missionlayout
             missionlayout.check_player(doc, archive)
         delayed = {} if manual is not None else None
-        base = missionlinks.normalized(_base_doc(doc, plan.last_rule, extra, delayed), slots)
+        base = _comparison_doc(_base_doc(doc, plan.last_rule, extra, delayed), plan, slots)
         waypoint_merge = plan.waypoint_merge
         if waypoint_merge:
             if manual is not None and waypoint_merge.waypoints:

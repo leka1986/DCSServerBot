@@ -15,6 +15,11 @@
       <input type="hidden" name="{{ mission_param }}" value="{{ mission_value }}">
       <input type="hidden" name="config_revision" value="{{ target.revision }}">
       <input type="hidden" name="defaults_revision" value="{{ defaults_revision }}">
+      {% if active_name %}
+      <input type="hidden" name="active_name" value="{{ active_name }}">
+      <input type="hidden" name="active_revision" value="{{ active_revision }}">
+      <p>{{ _("Also update") }} <b>“{{ active_name }}”</b></p>
+      {% endif %}
       <div class="cfg-tbl"><table>
         <thead><tr>
           <th>{{ _(text.name) }}</th>

@@ -1621,6 +1621,8 @@ async def test_the_new_write_routes_require_foothold_write(config_dir, monkeypat
     monkeypatch.setitem(permissions.CAPABILITIES, foothold_page.CAPABILITY_WRITE, ("Admin",))
     stub_identity({"DCS Admin"})
     async with asgi_client(app) as http:
+        download = await http.get(foothold_page.DOWNLOAD_CONFIG_PATH, params=dict(server=a.name, config="Normal"))
+        assert download.status_code == 403
         page = await http.get(foothold_page.EDITOR_PATH
                               + f"?server={a.name}&mission=Foothold Afghanistan v6.7.2.miz")
         assert page.status_code == 200
@@ -1712,6 +1714,167 @@ async def test_restore_route_refuses_stale_source_empty_selection_and_stale_conf
 
 
 @pytest.mark.asyncio
+async def test_download_saved_config_uses_scoped_instance_and_exact_bytes(config_dir):
+    a, b = _cluster()
+    app = _app(config_dir, [a, b])
+    raw = b"\xef\xbb\xbfStartNormal = true\r\n"
+    a.node.list_directory = AsyncMock(return_value=("", ["Foothold Config.lua"]))
+    a.node.read_file = AsyncMock(return_value=raw)
+    b.node.read_file = AsyncMock()
+    async with asgi_client(app) as http:
+        await sign_in(http, "hoster")
+        picker = await http.get(foothold_page.PICKER_PATH, params=dict(server=a.name))
+        assert picker.text.count('class="btn fh-download"') == 1
+        assert 'download="Foothold Config.lua"' in picker.text
+        assert 'download="Foothold Config WW2.lua"' not in picker.text
+        for variant, name in missions.CONFIG_FILES.items():
+            path = "/foothold/download-config"
+            response = await http.get(path, params=dict(server=a.name, config=variant))
+            assert response.status_code == 200 and response.content == raw
+            assert response.headers["content-disposition"] == f'attachment; filename="{name}"'
+            assert response.headers["cache-control"] == "no-store"
+            a.node.read_file.assert_called_with(f"{a.instance.home}/Missions/Saves/{name}")
+        a.node.read_file.reset_mock()
+        for bad in [dict(server=b.name, config="Normal"), dict(server=a.name, config="../other.lua"),
+                    dict(server=a.name, mission="test.miz"), dict(server=a.name, config="WW2", mission="x")]:
+            assert (await http.get(path, params=bad)).status_code == 404
+        a.node.read_file.assert_not_called()
+        b.node.read_file.assert_not_called()
+        a.node.read_file.side_effect = FileNotFoundError()
+        assert (await http.get(path, params=dict(server=a.name, config="Normal"))).status_code == 404
+        assert not a.node.writes and not b.node.writes
+
+
+@pytest.mark.asyncio
+async def test_active_preset_is_scoped_revision_checked_and_detached_on_instance_save(config_dir):
+    from test_foothold_missions import FakeNode as Storage
+
+    a, _ = _cluster()
+    normal, ww2 = missions.ConfigTarget("Normal"), missions.ConfigTarget("WW2")
+    path = await missions.saves_path(a, normal)
+    a.node = Storage({path: SYNTHETIC.encode()}, name=a.node.name)
+    files = a.node.files
+
+    async def rename(old, new):
+        files[new] = files.pop(old)
+
+    a.node.rename_file = rename
+    app = _app(config_dir, [a])
+    async with asgi_client(app) as http:
+        await sign_in(http, "hoster")
+        params = dict(server=a.name, config="Normal")
+        editor = await http.get(foothold_page.EDITOR_PATH, params=params)
+        base = dict(params, _csrf_token=token_of(editor.text))
+
+        async def change(action, name, **more):
+            item = await missions.read_preset(a, normal, name)
+            data = dict(base, config_revision=hashlib.sha256(files[path]).hexdigest(),
+                        preset_action=action, preset_name=name, preset_revision=item.revision or "")
+            if action == "apply":
+                review = await http.get(foothold_page.PRESETS_PATH, params=dict(params, apply=name))
+                data["confirm_apply"] = _hidden(review.text, "confirm_apply")
+                assert _hidden(review.text, "preset_revision") == item.revision
+            res = await http.post(foothold_page.PRESETS_PATH, data={**data, **more})
+            assert res.status_code == 303
+
+        async def save(page, value, choice, name=""):
+            data = {key: _hidden(page, key) for key in ("config_revision", "active_name", "active_revision")}
+            res = await http.post(foothold_page.SAVE_PATH, headers={"Accept": "application/json"},
+                                  data={**base, **data, "f.BoundedNumber": value, "save_destination": choice,
+                                        "new_preset": name})
+            return res.json()
+
+        await change("save", "Mine")
+        assert await missions.active_preset(a, ww2) == ("", "")
+        page = (await http.get(foothold_page.EDITOR_PATH, params=params)).text
+        assert _hidden(page, "active_name") == "Mine"
+        mine = await missions.read_preset(a, normal, "Mine")
+        files[mine.path] += b"\n"
+        assert not (await save(page, "6", "both"))["ok"]
+        files[mine.path] = SYNTHETIC.encode()
+        assert not (await save(page, "6", "create", "mINE"))["ok"]
+        assert files[path] == SYNTHETIC.encode()
+        both = await save(page, "7", "both")
+        assert both["ok"] and not both.get("warning")
+        assert files[path] == files[mine.path] and b"BoundedNumber = 7" in files[path]
+        created = await save(both["form"], "8", "create", "Other")
+        assert created["ok"] and _hidden(created["form"], "active_name") == "Other"
+        other = await missions.read_preset(a, normal, "Other")
+        assert files[path] == files[other.path] and files[path] != files[mine.path]
+        instance = await save(created["form"], "9", "instance")
+        assert instance["ok"] and _hidden(instance["form"], "active_name") == ""
+        assert b"BoundedNumber = 9" in files[path] and b"BoundedNumber = 8" in files[other.path]
+        await change("update", "Other")
+        assert files[path] == files[other.path]
+        await change("apply", "Mine")
+        assert files[path] == files[mine.path]
+        await change("rename", "Mine", new_name="Renamed")
+        assert (await missions.active_preset(a, normal))[0] == "Renamed"
+        assert mine.path not in files
+        await change("save", "Third")
+        await change("apply", "Renamed")
+        page = (await http.get(foothold_page.EDITOR_PATH, params=params)).text
+        assert _hidden(page, "active_name") == "Renamed"
+        assert not (await save(page, "6", "create", "Fourth"))["ok"]
+        assert b"BoundedNumber = 7" in files[path]
+        await change("remove", "Renamed")
+        assert await missions.active_preset(a, normal) == ("", "")
+        assert await missions.list_presets(a, normal) == ["Other", "Third"]
+        await change("apply", "Third")
+        page = (await http.get(foothold_page.EDITOR_PATH, params=params)).text
+        third = await missions.read_preset(a, normal, "Third")
+        write = a.node.write_file
+
+        async def edit_during_write(dest, source, overwrite):
+            status = await write(dest, source, overwrite=overwrite)
+            if dest == path:
+                files[third.path] = b"-- concurrent edit\n" + files[third.path]
+            return status
+
+        a.node.write_file = edit_during_write
+        partial = await save(page, "6", "both")
+        assert partial["ok"] and partial["warning"] == foothold_page.PRESET_PARTIAL
+        assert b"BoundedNumber = 6" in files[path] and files[third.path].startswith(b"-- concurrent edit")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("draft", [False, True])
+async def test_preset_update_keeps_outside_edit_during_config_read(config_dir, draft):
+    from test_foothold_missions import FakeNode as Storage
+
+    server, _ = _cluster()
+    normal = missions.ConfigTarget("Normal")
+    path = await missions.saves_path(server, normal)
+    server.node = Storage({path: SYNTHETIC.encode()}, name=server.node.name)
+    current = await missions.read_saves(server, normal)
+    preset = await missions.save_preset(server, normal, "Practice", current)
+    async with asgi_client(_app(config_dir, [server])) as http:
+        await sign_in(http, "hoster")
+        params = dict(server=server.name, config="Normal")
+        page = await http.get(foothold_page.PRESETS_PATH, params=params)
+        read = server.node.read_file
+
+        async def change_while_reading(filename):
+            if filename == path:
+                server.node.files[preset.path] = b"-- outside edit\n"
+            return await read(filename)
+
+        server.node.read_file = change_while_reading
+        form = dict(params, _csrf_token=token_of(page.text), config_revision=current.revision,
+                    preset_name="Practice", preset_revision=current.revision, preset_action="update")
+        if draft:
+            form.update({"preset_draft": "1", "f.BoundedNumber": "7"})
+        response = await http.post(foothold_page.PRESETS_PATH, data=form)
+        if draft:
+            assert not response.json()["ok"] and foothold_page.PRESET_CHANGED in response.json()["message"]
+        else:
+            assert foothold_page.PRESET_CHANGED in (await http.get(response.headers["location"])).text
+        assert server.node.files[preset.path] == b"-- outside edit\n"
+        assert server.node.files[path] == SYNTHETIC.encode()
+        assert await missions.active_preset(server, normal) == ("", "")
+
+
+@pytest.mark.asyncio
 async def test_presets_route_saves_applies_removes_and_refuses_stale_revisions(
         config_dir, monkeypatch):
     seam = Seam().install(monkeypatch)
@@ -1751,7 +1914,7 @@ async def test_presets_route_saves_applies_removes_and_refuses_stale_revisions(
         preset_revision = _hidden(page.text, "preset_revision")
 
         stale_apply = await http.post(foothold_page.PRESETS_PATH,
-                                      data={**base, "preset_action": "apply",
+                                      data={**base, "preset_action": "apply", "confirm_apply": "1",
                                             "preset_name": "Mine",
                                             "preset_revision": "0" * 64})
         assert stale_apply.status_code == 303 and seam.writes == []
@@ -1768,8 +1931,17 @@ async def test_presets_route_saves_applies_removes_and_refuses_stale_revisions(
         replacement = SYNTHETIC.replace("PvP = false", "PvP = true")
         seam.presets["Mine"] = replacement
         preset_revision = hashlib.sha256(replacement.encode("utf-8")).hexdigest()
+        review = await http.get(foothold_page.PRESETS_PATH,
+                                params=dict(server=a.name, mission=base["mission"], apply="Mine"))
+        assert "Apply preset Mine" in review.text and a.instance.name in review.text
+        assert "Foothold Config.lua" in review.text and _hidden(review.text, "preset_revision") == preset_revision
+        unconfirmed = await http.post(foothold_page.PRESETS_PATH,
+                                      data=dict(base, preset_action="apply", preset_name="Mine",
+                                                preset_revision=preset_revision))
+        assert unconfirmed.status_code == 303 and seam.writes == []
         applied = await http.post(foothold_page.PRESETS_PATH,
                                   data={**base, "preset_action": "apply",
+                                        "confirm_apply": _hidden(review.text, "confirm_apply"),
                                         "preset_name": "Mine",
                                         "preset_revision": preset_revision})
         assert applied.status_code == 303
@@ -1802,6 +1974,97 @@ async def test_presets_route_saves_applies_removes_and_refuses_stale_revisions(
         assert set(seam.presets) == {"One", "Two", "Three"}
         after = await http.get(overflow.headers["location"])
         assert "three presets" in html.unescape(after.text)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("route", [foothold_page.RESTORE_PATH, foothold_page.IMPORT_PATH])
+@pytest.mark.parametrize("stale", [False, True])
+async def test_defaults_only_sync_the_reviewed_preset(config_dir, monkeypatch, route, stale):
+    from test_foothold_missions import FakeNode as Storage
+
+    server, _ = _cluster()
+    mission = _mission()
+    defaults = _RESTORE_NOW.replace("StartNormal = true", "StartNormal = false")
+    revision = hashlib.sha256(defaults.encode()).hexdigest()
+    monkeypatch.setattr(missions, "list_foothold_missions", AsyncMock(return_value=[mission]))
+    monkeypatch.setattr(missions, "read_mission_defaults",
+                        AsyncMock(return_value=(mission.config_entry, defaults, revision)))
+    path = await missions.saves_path(server, mission)
+    server.node = Storage({path: _RESTORE_NOW.encode()}, name=server.node.name)
+    current = await missions.read_saves(server, mission)
+    preset = await missions.save_preset(server, mission, "Practice", current)
+    await missions.select_preset(server, mission, "Practice")
+    server.node.writes.clear()
+    async with asgi_client(_app(config_dir, [server])) as http:
+        await sign_in(http, "hoster")
+        params = dict(mission=mission.name, server=server.name)
+        page = await http.get(route, params=params)
+        form = dict(params, _csrf_token=token_of(page.text))
+        if route == foothold_page.RESTORE_PATH:
+            suffix = ""
+            form.update(config_revision=current.revision, defaults_revision=_hidden(page.text, "defaults_revision"),
+                        restore_value=next(iter(_restore_choices(page.text).values())))
+        else:
+            suffix = ".0"
+            form.update(import_mode="replace", source_revision=revision,
+                        import_target=json.dumps([server.name, current.revision]))
+            page = await http.post(route, data=dict(form, import_action="review"))
+            form.update(import_action="apply")
+        assert "Also update" in page.text and "Practice" in page.text and not server.node.writes
+        for key in ("active_name", "active_revision"):
+            form[key + suffix] = _hidden(page.text, key + suffix)
+        if stale:
+            server.node.files[preset.path] += b"\n-- outside edit\n"
+        result = await http.post(route, data=form, follow_redirects=True)
+        if stale:
+            assert foothold_page.PRESET_REVIEW in result.text
+            assert not server.node.writes
+        else:
+            assert server.node.files[path] == server.node.files[preset.path] == defaults.encode()
+            assert (await missions.active_preset(server, mission))[0] == "Practice"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("variant", ["Normal", "WW2"])
+async def test_file_import_checks_each_instances_active_preset_separately(config_dir, variant):
+    from test_foothold_missions import FakeNode as Storage
+
+    servers = _cluster()
+    config = missions.ConfigTarget(variant)
+    text = _RESTORE_NOW + 'FootholdLocale = "EN"\n'
+    if variant == "WW2":
+        text = text.replace('Era = "Modern"', 'AllowedWW2Planes = {"P-51D"}')
+    incoming = text.replace("PvP = false", "PvP = true")
+    targets, paths, presets = [], [], []
+    for server, name in zip(servers, ("Practice", "Events")):
+        path = await missions.saves_path(server, config)
+        server.node = Storage({path: text.encode()}, name=server.node.name)
+        current = await missions.read_saves(server, config)
+        targets.append(json.dumps([server.name, current.revision]))
+        paths.append(path)
+        presets.append((await missions.save_preset(server, config, name, current)).path)
+        await missions.select_preset(server, config, name)
+        server.node.writes.clear()
+    route = foothold_page.IMPORT_PATH
+    async with asgi_client(_app(config_dir, servers)) as http:
+        await sign_in(http, "specialk")
+        params = dict(server=servers[0].name, config=variant)
+        page = await http.get(route, params=params)
+        form = dict(params, _csrf_token=token_of(page.text), source_revision=_hidden(page.text, "source_revision"),
+                    import_mode="file", import_target=targets)
+        review = await http.post(route, data=dict(form, import_action="review"),
+                                 files={"config_file": (config.filename, incoming.encode())})
+        assert review.text.count("Also update") == 2
+        for key in ("file_name", "file_data", "active_name.0", "active_revision.0", "active_name.1", "active_revision.1"):
+            form[key] = _hidden(review.text, key)
+        assert (form["active_name.0"], form["active_name.1"]) == ("Practice", "Events")
+        await missions.select_preset(servers[1], config, "")
+        servers[1].node.writes.clear()
+        result = await http.post(route, data=dict(form, import_action="apply"))
+        assert foothold_page.PRESET_REVIEW in result.text
+        first, second = (server.node for server in servers)
+        assert first.files[paths[0]] == first.files[presets[0]] == incoming.encode()
+        assert not second.writes and second.files[paths[1]] == second.files[presets[1]] == text.encode()
 
 
 @pytest.mark.asyncio

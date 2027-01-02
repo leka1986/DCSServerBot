@@ -3,8 +3,8 @@ import re
 import zlib
 from dataclasses import replace
 
-from . import missionlayout, missionlinks, missionwaypoints
-from .missionbatch import (_at, _base_doc, _check, _differences, _parse,
+from . import missionlayout, missionwaypoints
+from .missionbatch import (_at, _base_doc, _check, _comparison_doc, _differences, _parse,
                            _aircraft_option, _REVIEW_OPTIONS, _PROTECTED_OPTION)
 from .missionroster import _groups, _plain_group
 
@@ -136,7 +136,7 @@ def merge(plan, archive, raw, extra, delayed, unstamped, keep_zones=(), summary_
     # Reparse pristine bytes. The earlier comparison may have normalized aircraft or removed slots.
     doc = _parse(raw)
     source = _parse(zlib.decompress(plan.source_mission))
-    base = missionlinks.normalized(_base_doc(doc, plan.last_rule, extra, {}), slots)
+    base = _comparison_doc(_base_doc(doc, plan.last_rule, extra, {}), plan, slots)
     _check(all(k in source and k in base and _same(source[k], base[k]) for k in ("theatre", "trig", "trigrules")),
            "Map or original triggers changed.")
     missionlayout.check_player(doc, archive)
@@ -343,7 +343,7 @@ def merge(plan, archive, raw, extra, delayed, unstamped, keep_zones=(), summary_
     result = b"".join([*chunks, raw[start:]])
     saved = _parse(result)
     timers = {}
-    clean = missionlinks.normalized(_base_doc(saved, plan.last_rule, extra, timers), slots)
+    clean = _comparison_doc(_base_doc(saved, plan.last_rule, extra, timers), plan, slots)
     for field in ("trig", "trigrules"):
         _check(_same(source[field], clean[field]), "Original trigger changed.")
     merged_layout = missionlayout._layout(saved)

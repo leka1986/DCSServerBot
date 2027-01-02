@@ -38,6 +38,8 @@ use the same Config variant share that Saves file. If it is missing, choose
 Review the name and options before installation. **Import from file** can also use
 a matching release as the starting point without installing the mission.
 Config editing leaves the embedded Config intact.
+With Foothold write access, use **Download Config** beside **Open the editor**
+to download the selected instance's saved Lua file. Pending edits stay in the editor.
 
 The editor reads sections, help, lists, allowed values and conditions from
 the Config’s own comments and `@gui` metadata. Some choices also come from the
@@ -91,6 +93,18 @@ the node's `database.lock_timeout` (default 30 seconds) instead of waiting indef
   from the embedded Config of the selected mission.
 - **Presets** stores up to three named snapshots per instance and variant under
   `Missions/Saves/Foothold Presets/Normal` or `Missions/Saves/Foothold Presets/WW2`.
+  You can store pending edits in a preset without saving the instance. Save or
+  discard those edits before applying a preset. Check the instance and Config
+  on the confirmation page before choosing **Apply changes**. Creating or applying a preset
+  selects it for this instance and variant. The folder's `active.txt` records the name.
+  With an active preset, **Save instance only** clears that selection and keeps
+  the preset unchanged. You can also update the active preset or save the instance
+  and create a new preset. The Config is written first. If the preset action fails,
+  the bot shows a warning and the saved Config remains in place.
+  **Restore defaults** and Config imports also update the active preset on each
+  changed instance. The review shows its name. If the selection or preset changes
+  before saving, review that instance again. In the editor, reopen **Presets**
+  to refresh the selection without losing pending edits.
   Applying a snapshot from a different release uses matching scalar values.
 - **Update Config → Update from MIZ…** reads a trusted Foothold mission on your
   computer or an installed mission on the selected server. Local files require
@@ -257,6 +271,9 @@ Presets that change protected settings can still require manual review.
   or group is missing, clear the option and review again. Automatic updates
   keep local stock. Removing a unit also removes its warehouse entry.
 * The copy keeps local briefings, images, weather and options.
+  It also keeps replacements and removals of bundled OGG and WAV sounds.
+  When DCS removes matching group playback actions from a sound-only trigger,
+  the bot checks both trigger representations against the remaining actions.
   When a release changes the mission layout, the bot verifies the original
   groups, triggers and zones before applying the approved changes. These can include
   ground movements, transfers within a coalition, new AI groups and changes

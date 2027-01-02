@@ -15891,3 +15891,57 @@ msgstr "值"
 
 msgid "Remove entry"
 msgstr "移除条目"
+
+msgid "Download Config"
+msgstr "下载配置"
+
+msgid "Deselect"
+msgstr "取消选择"
+
+msgid "Save to"
+msgstr "保存到"
+
+msgid "Save instance only"
+msgstr "仅保存到实例"
+
+msgid "Also update"
+msgstr "同时更新"
+
+msgid "Save as new preset…"
+msgstr "另存为新预设…"
+
+msgid "Update from editor"
+msgstr "使用编辑器中的设置更新"
+
+msgid "Update from saved Config"
+msgstr "使用已保存的配置更新"
+
+msgid "Store your edits without saving the instance. Save or discard edits before applying a preset."
+msgstr "将编辑内容存为预设，不保存到实例。应用预设前请先保存或放弃编辑。"
+
+#, python-brace-format
+msgid "Updated preset {name}."
+msgstr "已更新预设 {name}。"
+
+#, python-brace-format
+msgid "Renamed preset to {name}."
+msgstr "预设已重命名为 {name}。"
+
+msgid "Config saved. The preset action failed. Check Presets before trying again."
+msgstr "配置已保存。预设操作失败，请先检查预设再重试。"
+
+msgid "A preset with that name already exists."
+msgstr "已存在同名预设。"
+
+msgid "This Config already has three presets."
+msgstr "此配置已有三个预设。"
+
+msgid "Choose a preset name of up to 48 letters, numbers, spaces, hyphens or underscores."
+msgstr "预设名称最长为 48 个字符，可使用英文字母、数字、空格、连字符或下划线。"
+
+#, python-brace-format
+msgid "Apply preset {name} to the saved Config? This will overwrite the current settings."
+msgstr "将预设 {name} 应用到已保存的配置吗？这将覆盖当前设置。"
+
+msgid "The active preset changed. Review the changes again."
+msgstr "当前预设已更改。请重新检查更改。"

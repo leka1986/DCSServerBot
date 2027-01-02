@@ -18140,3 +18140,57 @@ msgstr "Değer"
 
 msgid "Remove entry"
 msgstr "Girdiyi kaldır"
+
+msgid "Download Config"
+msgstr "Yapılandırmayı indir"
+
+msgid "Deselect"
+msgstr "Seçimi kaldır"
+
+msgid "Save to"
+msgstr "Kayıt hedefi"
+
+msgid "Save instance only"
+msgstr "Yalnızca sunucu örneğine kaydet"
+
+msgid "Also update"
+msgstr "Şunu da güncelle"
+
+msgid "Save as new preset…"
+msgstr "Yeni ön ayar olarak kaydet…"
+
+msgid "Update from editor"
+msgstr "Düzenleyiciden güncelle"
+
+msgid "Update from saved Config"
+msgstr "Kayıtlı yapılandırmadan güncelle"
+
+msgid "Store your edits without saving the instance. Save or discard edits before applying a preset."
+msgstr "Düzenlemeleri sunucu örneğine yazmadan saklayın. Ön ayar uygulamadan önce değişiklikleri kaydedin veya atın."
+
+#, python-brace-format
+msgid "Updated preset {name}."
+msgstr "{name} ön ayarı güncellendi."
+
+#, python-brace-format
+msgid "Renamed preset to {name}."
+msgstr "Ön ayarın adı {name} olarak değiştirildi."
+
+msgid "Config saved. The preset action failed. Check Presets before trying again."
+msgstr "Yapılandırma kaydedildi. Ön ayar işlemi başarısız oldu. Tekrar denemeden önce ön ayarları kontrol edin."
+
+msgid "A preset with that name already exists."
+msgstr "Bu adla bir ön ayar zaten var."
+
+msgid "This Config already has three presets."
+msgstr "Bu yapılandırmada zaten üç ön ayar var."
+
+msgid "Choose a preset name of up to 48 letters, numbers, spaces, hyphens or underscores."
+msgstr "Ön ayar adında en fazla 48 harf, rakam, boşluk, kısa çizgi veya alt çizgi kullanın."
+
+#, python-brace-format
+msgid "Apply preset {name} to the saved Config? This will overwrite the current settings."
+msgstr "{name} ön ayarı kayıtlı yapılandırmaya uygulansın mı? Geçerli ayarların üzerine yazılacak."
+
+msgid "The active preset changed. Review the changes again."
+msgstr "Etkin ön ayar değişti. Değişiklikleri tekrar gözden geçirin."

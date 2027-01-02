@@ -166,6 +166,72 @@ class CopyTests(unittest.TestCase):
         raw = json.dumps(dict(schema=1, release=self.release.tag, transitions=rows)).encode()
         return batch.catalog(raw, self.release)
 
+    def test_player_audio_is_preserved_without_relaxing_script_or_publisher_checks(self):
+        key = "ResKey_Action_7"
+
+        def with_sound(data, name, content):
+            refs = dict(BINDINGS)
+            if data is not self.old:
+                refs["ResKey_Action_1"] = batch.MOOSE
+            if name:
+                refs[key] = name
+            result = {**data, batch.RESOURCE: "mapResource=" + table(refs)}
+            if content:
+                result[batch.ROOT + name] = content
+            return result
+
+        source, left = package("v1.0", with_sound(self.old, "voice.ogg", "stock"))
+        target, right = package("v1.1", with_sound(entries("v1.1", True), "voice.ogg", "stock"))
+        rule = replace(self.rule, source=replace(self.rule.source, size=len(source), digest=left["sha256"]),
+                       target=replace(self.rule.target, size=len(target), digest=right["sha256"]),
+                       old_hash=left["miz"], new_hash=right["miz"])
+        changed, meta = package("v1.1", with_sound(entries("v1.1", True), "voice.ogg", "changed"))
+        different = replace(rule, new_hash=meta["miz"],
+                            target=replace(rule.target, size=len(changed), digest=meta["sha256"]))
+        for manual in (False, True):
+            with self.assertRaisesRegex(ValueError, "Unexpected archive member change"):
+                batch.prepare(different, source, changed, manual=manual)
+            plan = batch.prepare(rule, source, target, manual=manual)
+            for name, content in [(None, None), ("voice.ogg", "mine"), ("new.WAV", "mine")]:
+                player = with_sound(self.old, name, content)
+                data = archive(player)
+                batch.build_copy(plan, data, review=True)
+                with zipfile.ZipFile(io.BytesIO(batch.build_copy(plan, data))) as copy:
+                    self.assertEqual(batch._parse(copy.read(batch.RESOURCE), b"mapResource").get(key), name)
+                    self.assertEqual(batch.ROOT + "voice.ogg" in copy.namelist(), name == "voice.ogg")
+                    if name:
+                        self.assertEqual(copy.read(batch.ROOT + name), b"mine")
+            for name, content in [("bad.lua", "other"), ("lost.wav", None), ("sub/voice.ogg", "nested")]:
+                with self.assertRaises(ValueError):
+                    batch.build_copy(plan, archive(with_sound(self.old, name, content)))
+
+    def test_removed_sounds_only_exempt_corresponding_playback_calls(self):
+        def action(i):
+            return dict(predicate="a_out_sound_g", file=f"ResKey_Action_{i}", group=41, start_delay=0)
+
+        def call(i):
+            return f'a_out_sound_g(41, getValueResourceByKey(\\"ResKey_Action_{i}\\"), 0);'
+
+        suffix = " mission.trig.func[6]=nil;"
+        original = {1: action(1), 2: action(2)}
+        compiled = call(1) + call(2) + suffix
+        plan = replace(batch.prepare(self.rule, self.source, self.target),
+                       sound_rules={6: (original, compiled)}, removed_sounds=frozenset({"ResKey_Action_1"}))
+        doc = {"trigrules": {6: {"actions": {1: action(2)}, "comment": "Sounds"}},
+               "trig": {"actions": {6: call(2) + suffix}}}
+        checked = batch._comparison_doc(doc, plan, {})
+        self.assertEqual(checked["trigrules"][6]["actions"], original)
+        self.assertEqual(checked["trig"]["actions"][6], compiled)
+        self.assertEqual(doc["trigrules"][6]["actions"], {1: action(2)})
+        self.assertEqual(doc["trig"]["actions"][6], call(2) + suffix)
+        doc["trigrules"][6]["actions"][1]["group"] = 43
+        with self.assertRaisesRegex(ValueError, "Changed sound trigger"):
+            batch._comparison_doc(doc, plan, {})
+        doc["trigrules"][6]["actions"][1]["group"] = 41
+        doc["trig"]["actions"][6] += "another_action();"
+        with self.assertRaisesRegex(ValueError, "Changed sound trigger"):
+            batch._comparison_doc(doc, plan, {})
+
     def test_mizedit_literal_fields_indices_and_spans(self):
         import luadata
 

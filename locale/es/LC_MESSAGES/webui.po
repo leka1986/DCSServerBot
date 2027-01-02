@@ -17964,3 +17964,57 @@ msgstr "Valor"
 
 msgid "Remove entry"
 msgstr "Eliminar entrada"
+
+msgid "Download Config"
+msgstr "Descargar Config"
+
+msgid "Deselect"
+msgstr "Deseleccionar"
+
+msgid "Save to"
+msgstr "Guardar en"
+
+msgid "Save instance only"
+msgstr "Guardar solo en la instancia"
+
+msgid "Also update"
+msgstr "Actualizar también"
+
+msgid "Save as new preset…"
+msgstr "Guardar como nueva plantilla…"
+
+msgid "Update from editor"
+msgstr "Actualizar desde el editor"
+
+msgid "Update from saved Config"
+msgstr "Actualizar desde la Config guardada"
+
+msgid "Store your edits without saving the instance. Save or discard edits before applying a preset."
+msgstr "Guarda los cambios sin modificar la instancia. Guarda o descarta los cambios antes de aplicar una plantilla."
+
+#, python-brace-format
+msgid "Updated preset {name}."
+msgstr "Plantilla {name} actualizada."
+
+#, python-brace-format
+msgid "Renamed preset to {name}."
+msgstr "Plantilla renombrada a {name}."
+
+msgid "Config saved. The preset action failed. Check Presets before trying again."
+msgstr "Config guardada. La operación con la plantilla falló. Revisa las plantillas antes de volver a intentarlo."
+
+msgid "A preset with that name already exists."
+msgstr "Ya existe una plantilla con ese nombre."
+
+msgid "This Config already has three presets."
+msgstr "Esta Config ya tiene tres plantillas."
+
+msgid "Choose a preset name of up to 48 letters, numbers, spaces, hyphens or underscores."
+msgstr "Usa hasta 48 letras, números, espacios, guiones o guiones bajos para el nombre de la plantilla."
+
+#, python-brace-format
+msgid "Apply preset {name} to the saved Config? This will overwrite the current settings."
+msgstr "¿Aplicar la plantilla {name} a la Config guardada? Se sobrescribirán los ajustes actuales."
+
+msgid "The active preset changed. Review the changes again."
+msgstr "La plantilla activa ha cambiado. Revisa los cambios de nuevo."
