@@ -1617,15 +1617,22 @@ if (/data-cfg-yaml/.test(SOURCE)) {
       ])),
       el("button", { "data-cfg-add": "" }),
     ]);
+    const vals = el("div", { class: "cfg-vals" }, [
+      el("span", { class: "cfg-subkey mono" }),
+      innerList,
+    ]);
     c.appendChild(template(el("div", { "data-cfg-row": "" }, [
       el("input", { name: "f.exemptions.__key", value: "", "data-cfg-regexkey": "" }),
-      innerList,
+      vals,
       el("button", { "data-cfg-remove": "" }),
     ])));
     const outerAdd = el("button", { "data-cfg-add": "", "data-cfg-regexadd": "" });
     c.appendChild(outerAdd);
     dom.fire("click", outerAdd);
     const liveRow = c.querySelectorAll("[data-cfg-row]")[0];
+    const liveVals = liveRow.children.filter(function (child) {
+      return child.matches && child.matches(".cfg-vals");
+    })[0];
     const keyField = liveRow.querySelector("[data-cfg-regexkey]");
     keyField.value = "Su-27";
     dom.fire("input", keyField);
@@ -1645,6 +1652,7 @@ if (/data-cfg-yaml/.test(SOURCE)) {
     result.nestedList = {
       afterAdd: afterAdd,
       afterRemove: afterRemove,
+      wrapped: Boolean(liveVals) && liveVals.querySelector("[data-cfg-list]") === nested,
       outerRowRemoved: c.querySelectorAll("[data-cfg-row]").length === 0,
     };
   }
@@ -1664,13 +1672,16 @@ if (/data-cfg-yaml/.test(SOURCE)) {
     const outer = el("div", { "data-cfg-regex": "roles" });
     outer.appendChild(template(el("div", { "data-cfg-row": "" }, [
       el("input", { name: "f.roles.__key", value: "", "data-cfg-regexkey": "", "data-cfg-keytoken": "__KEY__" }),
-      inner,
+      el("div", { class: "cfg-vals" }, [el("span", { class: "cfg-subkey mono" }), inner]),
       el("button", { "data-cfg-remove": "" }),
     ])));
     const outerAdd = el("button", { "data-cfg-add": "", "data-cfg-regexadd": "" });
     outer.appendChild(outerAdd);
     dom.fire("click", outerAdd);
     const liveRow = outer.querySelectorAll("[data-cfg-row]")[0];
+    const outerVals = liveRow.children.filter(function (child) {
+      return child.matches && child.matches(".cfg-vals");
+    })[0];
     const liveInner = liveRow.querySelector("[data-cfg-regex]");
     const outerKey = liveRow.querySelector("[data-cfg-regexkey]");
     outerKey.value = "12345";
@@ -1694,6 +1705,7 @@ if (/data-cfg-yaml/.test(SOURCE)) {
       nestedNames: nestedNames,
       outerNames: outerNames,
       attrAfter: attrAfter,
+      wrapped: Boolean(outerVals) && outerVals.querySelector("[data-cfg-regex]") === liveInner,
       outerStillThere: outer.children.filter(function (child) {
         return child.hasAttribute && child.hasAttribute("data-cfg-row");
       }).length === 1,
@@ -1725,13 +1737,16 @@ if (/data-cfg-yaml/.test(SOURCE)) {
     const outer = el("div", { "data-cfg-regex": "roles" });
     outer.appendChild(template(el("div", { "data-cfg-row": "" }, [
       el("input", { name: "f.roles.__key", value: "", "data-cfg-regexkey": "", "data-cfg-keytoken": "__KEY__" }),
-      seq,
+      el("div", { class: "cfg-vals" }, [el("span", { class: "cfg-subkey mono" }), seq]),
       el("button", { "data-cfg-remove": "" }),
     ])));
     const outerAdd = el("button", { "data-cfg-add": "", "data-cfg-regexadd": "" });
     outer.appendChild(outerAdd);
     dom.fire("click", outerAdd);
     const liveRow = outer.querySelectorAll("[data-cfg-row]")[0];
+    const outerVals = liveRow.children.filter(function (child) {
+      return child.matches && child.matches(".cfg-vals");
+    })[0];
     const liveSeq = liveRow.querySelector("[data-cfg-seq]");
     const directRows = function () {
       return liveSeq.children.filter(function (child) {
@@ -1769,6 +1784,7 @@ if (/data-cfg-yaml/.test(SOURCE)) {
         count: liveSeq.querySelector("[data-cfg-count]").value,
         values: values,
       },
+      wrapped: Boolean(outerVals) && outerVals.querySelector("[data-cfg-seq]") === liveSeq,
     };
   }
 

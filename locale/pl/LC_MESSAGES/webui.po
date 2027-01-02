@@ -13045,3 +13045,9 @@ msgstr "waga, potem najnowsze najpierw"
 
 msgid "Distance (NM)"
 msgstr "Odległość (NM)"
+
+msgid "value"
+msgstr "Wartość"
+
+msgid "Remove entry"
+msgstr "Usuń wpis"

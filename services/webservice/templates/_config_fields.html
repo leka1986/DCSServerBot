@@ -49,6 +49,7 @@
     <input type="number" name="{{ input_name }}" value="{{ '' if current is none else current }}"
            {% if f.minimum is not none %}min="{{ f.minimum }}"{% endif %}
            {% if f.maximum is not none %}max="{{ f.maximum }}"{% endif %}
+           step="{{ 'any' if f.number_type == 'float' else '1' }}"
            {% if f.example is not none and (current is none or current == '') %}placeholder="{{ f.example }}"{% endif %} class="cfg-input mono">
   {%- elif f.kind == 'select' -%}
     <select name="{{ input_name }}" class="cfg-input">
@@ -406,6 +407,7 @@
                        title="{% trans %}An existing entry's key cannot be edited here — remove the entry and add a new one.{% endtrans %}">
                 {{ entry_pick(blocks, entry.block, name) }}
               </label>
+              <div class="cfg-vals"><span class="cfg-subkey mono">{% trans %}value{% endtrans %}</span>
               {% if blocks %}
               {#-  ONE FIELDSET PER ALLOWED BLOCK, with only the entry's OWN block enabled: the operator
                    sees which of the two they are filling in, and a save posts exactly that block's
@@ -433,7 +435,9 @@
               </label>
               {% endfor %}
               {% endif %}
-              <button type="button" class="cfg-x" data-cfg-remove aria-label="{% trans %}Remove{% endtrans %}">✕</button>
+              </div>
+              <button type="button" class="cfg-x" data-cfg-remove aria-label="{% trans %}Remove entry{% endtrans %}"
+                      title="{% trans %}Remove entry{% endtrans %}">✕</button>
             </div>
             {% endfor %}
             <template data-cfg-template>
@@ -443,6 +447,7 @@
                   <input type="text" name="{{ fbase }}.__key" value="" class="cfg-input mono" data-cfg-regexkey data-cfg-keytoken="{{ keytoken }}">
                   {{ entry_pick(blocks, "", name) }}
                 </label>
+                <div class="cfg-vals"><span class="cfg-subkey mono">{% trans %}value{% endtrans %}</span>
                 {% if blocks %}
                 {% for block in blocks %}
                 <fieldset class="cfg-choicebox" data-cfg-choiceopt="{{ block.key }}" hidden disabled>
@@ -470,7 +475,9 @@
                 {% endfor %}
                 {% endif %}
                 {% endif %}
-                <button type="button" class="cfg-x" data-cfg-remove aria-label="{% trans %}Remove{% endtrans %}">✕</button>
+                </div>
+                <button type="button" class="cfg-x" data-cfg-remove aria-label="{% trans %}Remove entry{% endtrans %}"
+                        title="{% trans %}Remove entry{% endtrans %}">✕</button>
               </div>
             </template>
             {% if blocks %}

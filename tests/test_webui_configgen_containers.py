@@ -28,6 +28,7 @@ import re
 import shutil
 import subprocess
 import urllib.parse
+from html.parser import HTMLParser
 from pathlib import Path
 
 import pytest
@@ -485,6 +486,7 @@ def test_a_nested_list_inside_a_regex_row_works_in_the_shipped_script(configgen_
     assert nested["afterAdd"] == {"rows": 2, "names": ["f.exemptions.Su-27", "f.exemptions.Su-27"]}
     assert nested["afterRemove"] == {"rows": 1, "names": ["f.exemptions.Su-27"]}
     assert nested["outerRowRemoved"] is True
+    assert nested["wrapped"] is True
 
 
 @_requires_node
@@ -498,6 +500,7 @@ def test_nested_regex_renaming_works_at_depth_in_the_shipped_script(configgen_sc
     assert nested["outerNames"] == [
         "f.roles.__key", "f.roles.12345.__key", "f.roles.12345.on_add.message"]
     assert nested["attrAfter"] == "roles.12345"
+    assert nested["wrapped"] is True
     assert nested["outerStillThere"] is True
     assert nested["nestedRowsAfterRemove"] == 0
 
@@ -511,6 +514,7 @@ def test_nested_seq_remove_renumber_and_add_clear_work_in_the_shipped_script(con
         "f.roles.12345.settings.0.value",
         "f.roles.12345.settings.1.value",
     ]
+    assert nested["wrapped"] is True
     assert nested["afterRemove"] == {
         "rows": 1,
         "names": ["f.roles.12345.settings.__n", "f.roles.12345.settings.0.value"],
@@ -1179,6 +1183,58 @@ mapping:
 FIXED_NESTED_FIXTURE = "DEFAULT:\n  terrains:\n    Caucasus:\n      settings:\n        mode: winter\n"
 
 
+ANTICHEAT_NUMBERS_YAML = """\
+DEFAULT:
+  enabled: true
+  samples_per_second: 5
+  flush_seconds: 1
+  ammo_sample_seconds: 2.0
+  retention_days: 30
+"""
+
+
+def _input_tag(page: str, name: str) -> str:
+    match = re.search(r'<input\b[^>]*name="' + re.escape(name) + r'"[^>]*>', page)
+    assert match, f"no input named {name}"
+    return match.group(0)
+
+
+@pytest.mark.asyncio
+async def test_a_float_number_field_carries_step_any_and_an_int_field_steps_by_one(scope_dir, node_data):  # noqa: F811
+    """The rendered controls: a float field accepts decimals, an int field keeps integer stepping."""
+    (scope_dir / "plugins" / "anticheat.yaml").write_text(ANTICHEAT_NUMBERS_YAML, encoding="utf-8")
+    app = _app(scope_dir)
+    async with asgi_client(app) as client:
+        await _login(client, "staff")
+        page = (await client.get("/settings/plugin/anticheat")).text
+    ammo = _input_tag(page, "f.DEFAULT.ammo_sample_seconds")
+    assert 'type="number"' in ammo
+    assert 'step="any"' in ammo
+    assert 'min="0.5"' in ammo and 'max="30"' in ammo
+    flush = _input_tag(page, "f.DEFAULT.flush_seconds")
+    assert 'type="number"' in flush
+    assert 'step="1"' in flush
+    assert 'min="1"' in flush and 'max="10"' in flush
+
+
+@pytest.mark.asyncio
+async def test_posting_a_float_value_saves_it_as_a_float(scope_dir, node_data):  # noqa: F811
+    path = scope_dir / "plugins" / "anticheat.yaml"
+    path.write_text(ANTICHEAT_NUMBERS_YAML, encoding="utf-8")
+    app = _app(scope_dir)
+    async with asgi_client(app) as client:
+        await _login(client, "staff")
+        page = (await client.get("/settings/plugin/anticheat")).text
+        target = "f.DEFAULT.ammo_sample_seconds"
+        pairs = [(name, value) for name, value in _posted_pairs(page) if name != target]
+        pairs.append((target, "2.0"))
+        await _post_pairs(client, page, pairs)
+    document = yaml.safe_load(path.read_text(encoding="utf-8"))
+    assert document["DEFAULT"]["ammo_sample_seconds"] == 2.0
+    assert isinstance(document["DEFAULT"]["ammo_sample_seconds"], float)
+    _assert_valid(path, REPO_ROOT / "plugins" / "anticheat" / "schemas" / "anticheat_schema.yaml")
+
+
 @pytest.mark.asyncio
 async def test_a_fixed_alternative_section_renders_its_nested_content(patched):
     config_dir = patched(FIXED_NESTED_FIXTURE, FIXED_NESTED_SCHEMA)
@@ -1190,3 +1246,173 @@ async def test_a_fixed_alternative_section_renders_its_nested_content(patched):
         assert 'name="f.DEFAULT.terrains.Caucasus.settings.mode" value="winter"' in page
         await _open_and_post(client, page)
     assert (config_dir / "main.yaml").read_text(encoding="utf-8") == FIXED_NESTED_FIXTURE
+
+
+# ======================================== keyed entry layout: the .cfg-vals wrapper and value caption
+
+class _MarkupNode:
+    __slots__ = ("tag", "attrs", "children", "parent")
+
+    def __init__(self, tag, attrs, parent=None):
+        self.tag = tag
+        self.attrs = attrs
+        self.children = []
+        self.parent = parent
+
+    def classes(self):
+        return (self.attrs.get("class") or "").split()
+
+    def text(self):
+        return "".join(child if isinstance(child, str) else child.text() for child in self.children)
+
+
+class _MarkupTree(HTMLParser):
+    _VOID = frozenset({"area", "base", "br", "col", "embed", "hr", "img", "input",
+                       "link", "meta", "param", "source", "track", "wbr"})
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.root = _MarkupNode("#document", {})
+        self.stack = [self.root]
+
+    def _add(self, tag, attrs, push):
+        node = _MarkupNode(tag, dict(attrs), self.stack[-1])
+        self.stack[-1].children.append(node)
+        if push and tag not in self._VOID:
+            self.stack.append(node)
+
+    def handle_starttag(self, tag, attrs):
+        self._add(tag, attrs, True)
+
+    def handle_startendtag(self, tag, attrs):
+        self._add(tag, attrs, False)
+
+    def handle_endtag(self, tag):
+        for index in range(len(self.stack) - 1, 0, -1):
+            if self.stack[index].tag == tag:
+                del self.stack[index:]
+                return
+
+    def handle_data(self, data):
+        self.stack[-1].children.append(data)
+
+
+def _markup_tree(page: str) -> _MarkupNode:
+    parser = _MarkupTree()
+    parser.feed(page)
+    parser.close()
+    return parser.root
+
+
+def _walk(node):
+    for child in node.children:
+        if isinstance(child, _MarkupNode):
+            yield child
+            yield from _walk(child)
+
+
+def _element_children(node):
+    return [child for child in node.children if isinstance(child, _MarkupNode)]
+
+
+def _keyed_rowboxes(root):
+    return [node for node in _walk(root)
+            if isinstance(node, _MarkupNode)
+            and "data-cfg-row" in node.attrs
+            and any("cfg-vals" in child.classes() for child in _element_children(node))]
+
+
+def _enclosing_cfg_vals(node):
+    parent = node.parent
+    while parent is not None:
+        if "cfg-vals" in parent.classes():
+            return parent
+        parent = parent.parent
+    return None
+
+
+def _assert_keyed_row_layout(rowbox):
+    children = _element_children(rowbox)
+    vals = [child for child in children if "cfg-vals" in child.classes()]
+    assert len(vals) == 1, f"expected one .cfg-vals wrapper, got {len(vals)}"
+    caption = next((child for child in _element_children(vals[0]) if child.tag == "span"), None)
+    assert caption is not None, "the .cfg-vals wrapper has no value caption"
+    assert {"cfg-subkey", "mono"} <= set(caption.classes())
+    assert caption.text().strip() == "value"
+    assert not any(child.tag in ("input", "textarea", "select") for child in children), \
+        "a value editor is a direct child of the entry row instead of inside .cfg-vals"
+    remove = [child for child in children
+              if child.tag == "button" and "cfg-x" in child.classes() and "data-cfg-remove" in child.attrs]
+    assert len(remove) == 1, "the entry row has no direct remove control"
+    assert remove[0].attrs.get("aria-label") == "Remove entry"
+    assert remove[0].attrs.get("title") == "Remove entry"
+    return vals[0]
+
+
+def _assert_value_editor_wrapped(root, name: str):
+    matches = [node for node in _walk(root)
+               if isinstance(node, _MarkupNode) and node.tag == "input"
+               and node.attrs.get("name") == name]
+    assert matches, f"the value editor {name!r} was not rendered"
+    vals = _enclosing_cfg_vals(matches[0])
+    assert vals is not None, f"the value editor {name!r} is not inside .cfg-vals"
+    assert vals.parent is not None and "data-cfg-row" in vals.parent.attrs
+    assert "cfg-rowbox" in vals.parent.classes()
+
+
+@pytest.mark.asyncio
+async def test_an_exemptions_entry_wraps_its_value_editor_in_cfg_vals(anticheat_dir, node_data):  # noqa: F811
+    app = _app(anticheat_dir)
+    async with asgi_client(app) as client:
+        await _login(client, "staff")
+        page = (await client.get("/settings/plugin/anticheat")).text
+    root = _markup_tree(page)
+    rowboxes = _keyed_rowboxes(root)
+    assert rowboxes, "no keyed entry row carries the .cfg-vals wrapper"
+    for rowbox in rowboxes:
+        _assert_keyed_row_layout(rowbox)
+    _assert_value_editor_wrapped(root, f"f.{ANTICHEAT_PATH}.Su-27")
+
+
+@pytest.mark.asyncio
+async def test_discord_roles_entries_wrap_their_value_editors(scope_dir, node_data):  # noqa: F811
+    (scope_dir / "plugins" / "discord.yaml").write_text(DISCORD_ROLES_YAML, encoding="utf-8")
+    app = _app(scope_dir)
+    async with asgi_client(app) as client:
+        await _login(client, "staff")
+        page = (await client.get("/settings/plugin/discord")).text
+    root = _markup_tree(page)
+    rowboxes = _keyed_rowboxes(root)
+    assert len(rowboxes) >= 3, "the nested role entries and their templates must carry the wrapper"
+    for rowbox in rowboxes:
+        _assert_keyed_row_layout(rowbox)
+    _assert_value_editor_wrapped(root, "f.DEFAULT.roles.12345.on_add.message")
+
+
+@pytest.mark.asyncio
+async def test_the_ordinary_settings_form_regex_rows_carry_the_value_wrapper(patched):
+    config_dir = patched(REGEX_FIXTURE, REGEX_SCHEMA)
+    app = _app(config_dir)
+    async with asgi_client(app) as client:
+        await _login(client, "staff")
+        page = (await client.get(settings_page.SETTINGS_MAIN_PATH)).text
+    root = _markup_tree(page)
+    rowboxes = _keyed_rowboxes(root)
+    assert len(rowboxes) >= 2, "the rendered entry and the template row must carry the wrapper"
+    for rowbox in rowboxes:
+        _assert_keyed_row_layout(rowbox)
+    _assert_value_editor_wrapped(root, "f.commands.greet%2Euser.name")
+
+
+def test_the_value_caption_and_remove_entry_strings_are_in_every_catalog():
+    from babel.messages import pofile
+
+    for language in ("cn", "de", "es", "fr", "it", "pl", "pt", "ru", "tr"):
+        with open(REPO_ROOT / "locale" / language / "LC_MESSAGES" / "webui.po",
+                  encoding="utf-8") as handle:
+            catalog = pofile.read_po(handle)
+        by_id = {message.id: message for message in catalog if message.id}
+        for text in ("value", "Remove entry"):
+            assert text in by_id, f"{text!r} is missing from the {language} catalog"
+            assert not by_id[text].fuzzy, f"{text!r} is fuzzy in {language}"
+            assert by_id[text].string, f"{text!r} is left untranslated in {language}"

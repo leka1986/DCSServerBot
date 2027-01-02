@@ -17593,3 +17593,9 @@ msgstr "серьёзность, затем сначала новые"
 
 msgid "Distance (NM)"
 msgstr "Расстояние (NM)"
+
+msgid "value"
+msgstr "Значение"
+
+msgid "Remove entry"
+msgstr "Удалить запись"

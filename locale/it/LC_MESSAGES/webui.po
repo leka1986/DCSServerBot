@@ -13117,3 +13117,9 @@ msgstr "gravità, poi le più recenti per prime"
 
 msgid "Distance (NM)"
 msgstr "Distanza (NM)"
+
+msgid "value"
+msgstr "Valore"
+
+msgid "Remove entry"
+msgstr "Rimuovi voce"

@@ -41,6 +41,7 @@
 .st-btn svg { width: 15px; height: 15px; display: block; }
 
 .st-layout { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 18px; align-items: start; }
+.st-layout > * { min-width: 0; }
 @media (max-width: 1150px) { .st-layout { grid-template-columns: 1fr; } }
 
 /* THE TAB STRIP. One tab per SCOPE: DEFAULT, then one per node/instance block. Rendered as links

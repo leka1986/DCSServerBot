@@ -261,6 +261,8 @@ class Field:
     enum: tuple = ()
     minimum: Any = None
     maximum: Any = None
+    #: the schema's numeric type for a ``number`` field (``"int"`` or ``"float"``); ``None`` otherwise.
+    number_type: str | None = None
     func: str | None = None
     validate_on_save: bool = False
     children: tuple = ()
@@ -737,6 +739,7 @@ def _field(key: str, rule: Any, partials: dict, included_files: dict, path: tupl
         key=key, path=path, required=required, nullable=nullable,
         default=rule.get("default"), func=func,
         minimum=rng.get("min"), maximum=rng.get("max"), regex=regex,
+        number_type=type_ if type_ in _NUMBER_TYPES else None,
         validate_on_save=validate,
         include=include,
         desc="" if desc is None else str(desc), example=example,

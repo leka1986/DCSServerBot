@@ -1449,6 +1449,33 @@ a.srv-name:hover { text-decoration: underline; color: var(--accent); }
 .cfg-x { background: transparent; border: 1px solid var(--line-2); color: var(--text-2);
   border-radius: var(--radius-s); cursor: pointer; padding: .25rem .45rem; }
 .cfg-x:hover { border-color: var(--accent); color: var(--text); }
+/* KEYED ENTRY ROW — key column, value body, entry remove gutter. A rowbox that carries `.cfg-vals`
+ * is a 3-column grid; the value body stacks its list rows, leaf rows and nested keyed rows, and
+ * folds to key line + value block when its container is narrower than 34rem. */
+.cfg-x:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.st-panel, .cfg-form { container-type: inline-size; }
+.cfg-vals { min-width: 0; display: flex; flex-direction: column; gap: .15rem; }
+.cfg-vals > .cfg-sub { flex: 0 0 auto; min-width: 0; }
+.cfg-rowbox:has(> .cfg-vals) { display: grid; grid-template-columns: 14rem minmax(0, 1fr) auto;
+  align-items: start; column-gap: .6rem; row-gap: .35rem; padding: .5rem .5rem .55rem .6rem; }
+.cfg-rowbox:has(> .cfg-vals) > .cfg-sub { min-width: 0; }
+.cfg-rowbox:has(> .cfg-vals) > .cfg-x { align-self: start; }
+.cfg-vals > [data-cfg-list] { display: flex; flex-direction: column; gap: .3rem; }
+.cfg-vals > [data-cfg-list] > .cfg-row { margin-bottom: 0; }
+.cfg-vals > [data-cfg-list] > .cfg-add { align-self: flex-start; }
+.cfg-vals .st-row { grid-template-columns: minmax(0, 1fr); gap: .1rem; padding: .3rem 0; }
+.cfg-vals .st-row .st-w { justify-content: flex-start; }
+.cfg-vals .st-block { margin-bottom: 0; }
+.cfg-vals .cfg-rowbox:has(> .cfg-vals) { grid-template-columns: minmax(0, 1fr) auto; padding: .4rem; }
+.cfg-vals .cfg-rowbox:has(> .cfg-vals) > .cfg-sub { grid-column: 1; grid-row: 1; }
+.cfg-vals .cfg-rowbox:has(> .cfg-vals) > .cfg-vals { grid-column: 1 / -1; grid-row: 2; }
+.cfg-vals .cfg-rowbox:has(> .cfg-vals) > .cfg-x { grid-column: 2; grid-row: 1; }
+@container (max-width: 34rem) {
+  .cfg-rowbox:has(> .cfg-vals) { grid-template-columns: minmax(0, 1fr) auto; }
+  .cfg-rowbox:has(> .cfg-vals) > .cfg-sub { grid-column: 1; grid-row: 1; }
+  .cfg-rowbox:has(> .cfg-vals) > .cfg-vals { grid-column: 1 / -1; grid-row: 2; }
+  .cfg-rowbox:has(> .cfg-vals) > .cfg-x { grid-column: 2; grid-row: 1; }
+}
 /* THE "+ ADD" CONTROL — ONE proper button for EVERY add affordance in the editor: the picker's opener
  * (a <summary class="cfg-add">) and every row/entry/section add (a <button class="cfg-add">) carry THIS
  * ONE class and are therefore indistinguishable — a control, not a bare dashed box. It reads as a

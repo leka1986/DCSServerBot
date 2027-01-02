@@ -15885,3 +15885,9 @@ msgstr "严重程度，然后最新的在前"
 
 msgid "Distance (NM)"
 msgstr "距离 (NM)"
+
+msgid "value"
+msgstr "值"
+
+msgid "Remove entry"
+msgstr "移除条目"

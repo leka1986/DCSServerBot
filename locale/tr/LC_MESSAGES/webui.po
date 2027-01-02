@@ -18134,3 +18134,9 @@ msgstr "önem derecesi, sonra en yeniler önce"
 
 msgid "Distance (NM)"
 msgstr "Mesafe (NM)"
+
+msgid "value"
+msgstr "Değer"
+
+msgid "Remove entry"
+msgstr "Girdiyi kaldır"

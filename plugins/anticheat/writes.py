@@ -323,7 +323,7 @@ async def purge_retention(apool: Any, server_name: str, cutoff: datetime) -> dic
         async with conn.cursor() as cursor:
             await cursor.execute("""
                 SELECT COUNT(*) FROM ac_screenshots sc
-                 USING ac_sessions s
+                 JOIN ac_sessions s ON sc.session_id = s.id
                  WHERE sc.session_id = s.id
                    AND s.server_name = %s
                    AND sc.created < %s
@@ -334,7 +334,7 @@ async def purge_retention(apool: Any, server_name: str, cutoff: datetime) -> dic
             protected_screenshots = int(row[0] or 0) if row else 0
             await cursor.execute("""
                 SELECT COUNT(*) FROM ac_clips cl
-                 USING ac_sessions s
+                 JOIN ac_sessions s ON cl.session_id = s.id
                  WHERE cl.session_id = s.id
                    AND s.server_name = %s
                    AND cl.created < %s
@@ -356,7 +356,7 @@ async def purge_retention(apool: Any, server_name: str, cutoff: datetime) -> dic
             screenshot_paths: list[str] = []
             await cursor.execute("""
                 SELECT sc.id, sc.path FROM ac_screenshots sc
-                 USING ac_sessions s
+                 JOIN ac_sessions s ON sc.session_id = s.id
                  WHERE sc.session_id = s.id
                    AND s.server_name = %s
                    AND sc.created < %s
@@ -375,7 +375,7 @@ async def purge_retention(apool: Any, server_name: str, cutoff: datetime) -> dic
             clip_paths: list[str] = []
             await cursor.execute("""
                 SELECT cl.id, cl.path FROM ac_clips cl
-                 USING ac_sessions s
+                 JOIN ac_sessions s ON cl.session_id = s.id
                  WHERE cl.session_id = s.id
                    AND s.server_name = %s
                    AND cl.created < %s

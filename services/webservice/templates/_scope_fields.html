@@ -207,6 +207,7 @@
         <input type="text" name="{{ fbase }}.{{ entry.enc_key }}.__key" value="{{ entry.key }}" class="cfg-input mono" readonly
                title="{% trans %}An existing entry's key cannot be edited here — remove the entry and add a new one.{% endtrans %}">
         {{ entry_pick(blocks, entry.block, name) }}</label>
+      <div class="cfg-vals"><span class="cfg-subkey mono">{% trans %}value{% endtrans %}</span>
       {% if blocks %}
       {#-  ONE FIELDSET PER ALLOWED BLOCK, only this entry's own enabled — the operator sees which block
            they are filling in, and the save posts exactly that one (a disabled fieldset is not
@@ -227,7 +228,9 @@
         {{ control(leaf, fbase ~ '.' ~ entry.enc_key ~ '.' ~ rel, entry['values'].get(rel)) }}</label>
       {% endfor %}
       {% endif %}
-      <button type="button" class="cfg-x" data-cfg-remove aria-label="{% trans %}Remove{% endtrans %}">✕</button>
+      </div>
+      <button type="button" class="cfg-x" data-cfg-remove aria-label="{% trans %}Remove entry{% endtrans %}"
+              title="{% trans %}Remove entry{% endtrans %}">✕</button>
     </div>
     {% endfor %}
     <template data-cfg-template>
@@ -235,6 +238,7 @@
         <label class="cfg-sub"><span class="cfg-subkey mono">{% trans %}key{% endtrans %}</span>
           <input type="text" name="{{ fbase }}.__key" value="" class="cfg-input mono" data-cfg-regexkey data-cfg-keytoken="{{ keytoken }}">
           {{ entry_pick(blocks, "", name) }}</label>
+        <div class="cfg-vals"><span class="cfg-subkey mono">{% trans %}value{% endtrans %}</span>
         {% if blocks %}
         {% for block in blocks %}
         <fieldset class="cfg-choicebox" data-cfg-choiceopt="{{ block.key }}" hidden disabled>
@@ -251,7 +255,9 @@
           {{ control(leaf, fbase ~ '.' ~ keytoken ~ '.' ~ rel, none) }}</label>
         {% endfor %}{% endif %}
         {% endif %}
-        <button type="button" class="cfg-x" data-cfg-remove aria-label="{% trans %}Remove{% endtrans %}">✕</button>
+        </div>
+        <button type="button" class="cfg-x" data-cfg-remove aria-label="{% trans %}Remove entry{% endtrans %}"
+                title="{% trans %}Remove entry{% endtrans %}">✕</button>
       </div>
     </template>
     {% if blocks %}

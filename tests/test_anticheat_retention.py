@@ -6,8 +6,10 @@ No PostgreSQL is reached: the cursor double applies the semantics the purge stat
 from __future__ import annotations
 
 import logging
+import os
 import re
 import types
+import uuid
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -31,6 +33,25 @@ def _predicate_statuses(statement: str) -> set[str]:
     if match.group(1):
         return {match.group(1)}
     return {part.strip().strip("'") for part in match.group(2).split(",") if part.strip()}
+
+
+def _has_top_level_using(statement: str) -> bool:
+    """True when ``USING`` appears outside any parentheses, as in a SELECT ... USING join."""
+    depth = 0
+    word: list[str] = []
+    for char in statement + " ":
+        if char.isalpha() or char == "_":
+            word.append(char)
+            continue
+        if word:
+            if depth == 0 and "".join(word).upper() == "USING":
+                return True
+            word = []
+        if char == "(":
+            depth += 1
+        elif char == ")":
+            depth = max(0, depth - 1)
+    return False
 
 
 class _Store:
@@ -112,6 +133,9 @@ class _Cursor:
     async def execute(self, statement, params=None):
         text = " ".join(statement.split())
         params = tuple(params or ())
+        if text.upper().startswith("SELECT") and _has_top_level_using(text):
+            raise AssertionError(
+                f"SELECT with a top-level USING is not valid PostgreSQL: {text}")
         self.store.statements.append((text, params))
         if text.startswith("SELECT COUNT(*) FROM ac_screenshots"):
             self.rows = [(self.store.count_protected("screenshots", text, *params),)]
@@ -536,3 +560,95 @@ async def test_listener_never_removes_a_file_under_evidences(store, pool):
          "C:\\DCS\\Screenshots\\evidences\\ac-1.png",
          "/srv/inst/Screenshots/anticheat/ac-2.png"])
     assert node.removed == ["/srv/inst/Screenshots/anticheat/ac-2.png"]
+
+
+@pytest.mark.asyncio
+async def test_the_cursor_double_rejects_a_select_with_a_top_level_using(store):
+    cursor = _Cursor(store)
+    with pytest.raises(AssertionError, match="top-level USING"):
+        await cursor.execute(
+            "SELECT COUNT(*) FROM ac_screenshots sc USING ac_sessions s WHERE sc.session_id = s.id")
+    # a USING inside a subquery is not the same error and stays allowed
+    assert _has_top_level_using(
+        "SELECT (SELECT COUNT(*) FROM t USING x WHERE 1 = 1) FROM s") is False
+
+
+# ------------------------------------------------------------ live PostgreSQL gate
+
+PG_DSN = os.environ.get("DCSSB_TEST_PG_URL")
+
+#: the four tables purge_retention reads, with the columns its statements touch
+_AC_DDL = (
+    "CREATE TABLE ac_sessions (id SERIAL PRIMARY KEY, server_name TEXT NOT NULL, "
+    "ended TIMESTAMP);",
+    "CREATE TABLE ac_flags (id SERIAL PRIMARY KEY, session_id INTEGER NOT NULL, "
+    "status TEXT NOT NULL);",
+    "CREATE TABLE ac_screenshots (id SERIAL PRIMARY KEY, session_id INTEGER NOT NULL, "
+    "path TEXT, created TIMESTAMP NOT NULL);",
+    "CREATE TABLE ac_clips (id SERIAL PRIMARY KEY, session_id INTEGER NOT NULL, "
+    "path TEXT NOT NULL, created TIMESTAMP NOT NULL);",
+)
+
+
+class _LivePool:
+    """The async-pool surface purge_retention uses, over one psycopg connection."""
+
+    def __init__(self, conn):
+        self._conn = conn
+
+    def connection(self):
+        conn = self._conn
+
+        class _Connection:
+            async def __aenter__(self):
+                return conn
+
+            async def __aexit__(self, *args):
+                return False
+
+        return _Connection()
+
+
+@pytest.mark.skipif(
+    not PG_DSN,
+    reason="no DCSSB_TEST_PG_URL set -- the purge_retention SQL is not exercised live here")
+@pytest.mark.asyncio
+async def test_purge_retention_sql_executes_against_postgres():
+    psycopg = pytest.importorskip("psycopg")
+    schema = f"ac_retention_{uuid.uuid4().hex[:10]}"
+    async with await psycopg.AsyncConnection.connect(PG_DSN, autocommit=True) as conn:
+        await conn.execute(f'CREATE SCHEMA "{schema}"')
+        try:
+            await conn.execute(f'SET search_path TO "{schema}"')
+            for statement in _AC_DDL:
+                await conn.execute(statement)
+            await conn.execute(
+                "INSERT INTO ac_sessions (id, server_name, ended) VALUES "
+                "(1, 'Gotland', %s), (2, 'Gotland', %s)", (OLD, OLD))
+            await conn.execute(
+                "INSERT INTO ac_flags (session_id, status) VALUES "
+                "(1, 'confirm'), (2, 'dismiss')")
+            await conn.execute(
+                "INSERT INTO ac_screenshots (session_id, path, created) VALUES "
+                "(1, '/srv/ac-1.png', %s), (2, '/srv/ac-2.png', %s)", (OLD, OLD))
+            await conn.execute(
+                "INSERT INTO ac_clips (session_id, path, created) VALUES "
+                "(1, '/srv/ac-1.acmi', %s), (2, '/srv/ac-2.acmi', %s)", (OLD, OLD))
+
+            removed = await writes.purge_retention(_LivePool(conn), "Gotland", CUTOFF)
+
+            assert removed["protected"] == {"screenshots": 1, "clips": 1, "sessions": 1}
+            assert removed["sessions"] == 1
+            assert removed["screenshots"] == ["/srv/ac-2.png"]
+            assert removed["clips"] == ["/srv/ac-2.acmi"]
+            sessions = await (await conn.execute(
+                "SELECT id FROM ac_sessions ORDER BY id")).fetchall()
+            assert sessions == [(1,)]
+            screenshots = await (await conn.execute(
+                "SELECT path FROM ac_screenshots ORDER BY id")).fetchall()
+            assert screenshots == [("/srv/ac-1.png",)]
+            clips = await (await conn.execute(
+                "SELECT path FROM ac_clips ORDER BY id")).fetchall()
+            assert clips == [("/srv/ac-1.acmi",)]
+        finally:
+            await conn.execute(f'DROP SCHEMA "{schema}" CASCADE')
