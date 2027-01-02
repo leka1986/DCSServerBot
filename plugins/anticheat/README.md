@@ -419,6 +419,10 @@ for `detectors.fuel.give_up_s` (default 8 s) is a critical finding; a shorter on
 gauge or script glitch. The baseline is the lowest credible level since the last re-baseline, so
 a slow drip is caught like a step and successive small increments accumulate: the baseline does
 not follow the level upward, so a steady climb of many 0.1 % steps still crosses the 1 % floor.
+A lower reading is confirmed before the baseline follows it: it becomes a pending low and lowers
+the baseline only when the next sample stays at or below it within `gauge_floor`, so an isolated
+glitch sample that returns to the previous level is discarded instead of poisoning the baseline,
+while a genuine descent lowers it one sample later.
 A reading at or below the 5 % glide floor (`flatline_floor`,
 a built-in constant) is empty or not yet initialised — a spawn or air start before the loadout
 applies — and is never a baseline: the detector waits for the first credible level, and an empty

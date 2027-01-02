@@ -284,6 +284,9 @@ class PlayerTrack:
         self._fuel_refuel_last: float | None = None
         self._fuel_uid: int | None = None
         self._fuel_min: float | None = None
+        # A reading below the baseline waits here until the next sample confirms it; a lone
+        # under-reading followed by a normal level is a gauge glitch, not consumption.
+        self._fuel_pending_low: float | None = None
         self._fuel_rise_since: float | None = None
         self._fuel_settle_until: float | None = None
         self._immortal_pending: list[_ImmortalHit] = []
@@ -305,6 +308,7 @@ class PlayerTrack:
         """Forget the fuel baseline: only a legal fuel rise or a new aircraft does this."""
         self._fuel_uid = None
         self._fuel_min = None
+        self._fuel_pending_low = None
         self._fuel_rise_since = None
         self._fuel_settle_until = None
 
@@ -315,6 +319,7 @@ class PlayerTrack:
         frame batch sampled before the event cannot anchor the baseline against the new level.
         """
         self._fuel_min = None
+        self._fuel_pending_low = None
         self._fuel_rise_since = None
         if t is None:
             self._fuel_settle_until = None
@@ -460,7 +465,11 @@ class PlayerTrack:
         The baseline is the lowest fuel seen since the last re-baseline, so a slow gain is
         caught as surely as a step. A rise at or below ``gauge_floor`` is gauge quantisation
         noise and never flags; the baseline stays the minimum, so successive small increments
-        add up until the total rise exceeds the floor. A rise that falls back within
+        add up until the total rise exceeds the floor. A lower reading is not adopted at once:
+        it becomes a pending low and only lowers the baseline when the next sample stays at or
+        below it within ``gauge_floor``, so a lone under-reading that returns to the previous
+        level is dropped as a gauge glitch while real consumption still follows sample by
+        sample. A rise that falls back within
         ``fuel_give_up_s`` is a gauge or script glitch and is dropped, the same way missionstats
         rejects a one-off spawn jump. Grounded samples and tanker contact re-baseline instead of comparing:
         both are legal places for fuel to increase. A reading at or below the glide floor
@@ -480,6 +489,7 @@ class PlayerTrack:
         if self._fuel_uid != frame.uid:
             self._fuel_uid = frame.uid
             self._fuel_min = None
+            self._fuel_pending_low = None
             self._fuel_rise_since = None
             self._fuel_settle_until = None
         settle_until = self._fuel_settle_until
@@ -487,11 +497,13 @@ class PlayerTrack:
             # post-empty settle: credible levels re-baseline freely, no rise is armed yet
             if frame.fuel > floor:
                 self._fuel_min = frame.fuel
+            self._fuel_pending_low = None
             self._fuel_rise_since = None
             return []
         self._fuel_settle_until = None
         baseline = self._fuel_min
         if baseline is None:
+            self._fuel_pending_low = None
             self._fuel_rise_since = None
             if frame.fuel <= floor:
                 self._fuel_settle_until = frame.t + SCAN_DEFAULTS["fuel_settle_s"]
@@ -500,10 +512,21 @@ class PlayerTrack:
             return []
         if frame.fuel <= floor:
             # an empty reading is not a credible level and never lowers the baseline
+            self._fuel_pending_low = None
             self._fuel_rise_since = None
             return []
+        pending = self._fuel_pending_low
+        if pending is not None:
+            if frame.fuel <= pending + block["gauge_floor"]:
+                # the lower level held for a second sample: real consumption, adopt it
+                self._fuel_min = min(pending, frame.fuel)
+                self._fuel_pending_low = None
+                self._fuel_rise_since = None
+                return []
+            # an isolated under-reading returned to the previous level: gauge glitch
+            self._fuel_pending_low = None
         if frame.fuel < baseline:
-            self._fuel_min, self._fuel_rise_since = frame.fuel, None
+            self._fuel_pending_low, self._fuel_rise_since = frame.fuel, None
             return []
         rise = frame.fuel - baseline
         if rise <= block["gauge_floor"]:
