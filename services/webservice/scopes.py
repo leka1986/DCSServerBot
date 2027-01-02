@@ -321,7 +321,7 @@ def scope_view(fields: list[configgen.Field], document) -> ScopeView:
     rows = {field.name: configgen.rows_for(field, configgen.value_at(document, field.path))
             for field in flat if field.kind == configgen.KIND_SEQ}
     customs = {configgen.view_id(field): configgen.custom_entries(
-        field, configgen.regex_value(root, field, document))
+        field, configgen.regex_value(root, field, document), document=document)
         for field in flat if field.kind == configgen.KIND_REGEX}
     elements = {}
     for field in flat:

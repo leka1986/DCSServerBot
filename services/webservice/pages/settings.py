@@ -1175,7 +1175,7 @@ def _page_context(request: Request, entry: GlobalFile, current_url: str) -> dict
     rows = {field.name: configgen.rows_for(field, configgen.value_at(document, field.path))
             for field in fields if field.kind == configgen.KIND_SEQ}
     customs = {configgen.view_id(field): configgen.custom_entries(
-        field, configgen.regex_value(tree, field, document))
+        field, configgen.regex_value(tree, field, document), document=document)
         for field in fields if field.kind == configgen.KIND_REGEX}
     # the element leaves (with their name RELATIVE to the element), so the template can render a row
     # without a Jinja-side helper: one list per seq/regex field, one per choice option.

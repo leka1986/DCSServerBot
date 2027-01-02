@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: DCSServerBot schema descriptions \n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2027-01-02 00:52+0100\n"
+"POT-Creation-Date: 2027-01-02 13:28+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: ru\n"
@@ -17,7 +17,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"Generated-By: Babel 2.17.0\n"
+"Generated-By: Babel 2.18.0\n"
 
 #. punishment_schema:schema;element_schema.exemptions.discord.[0]
 #: plugins/punishment/schemas/punishment_schema.yaml:257
@@ -177,7 +177,7 @@ msgid "Additional map layer providers (Olympus 2.0)."
 msgstr "Дополнительные провайдеры слоёв карты (Olympus 2.0)."
 
 #. anticheat_schema:schema;element_schema.alerts
-#: plugins/anticheat/schemas/anticheat_schema.yaml:69
+#: plugins/anticheat/schemas/anticheat_schema.yaml:75
 msgid "Admin alert delivery for critical findings. Evidence and review flags are written either way."
 msgstr ""
 "Доставка оповещений администраторам о критических находках. Доказательства и флаги проверки "
@@ -408,7 +408,7 @@ msgid "Ambient air temperature in degrees Celsius."
 msgstr "Температура окружающего воздуха в градусах Цельсия."
 
 #. anticheat_schema:schema;element_schema.detectors.unlimited_weapons
-#: plugins/anticheat/schemas/anticheat_schema.yaml:407
+#: plugins/anticheat/schemas/anticheat_schema.yaml:413
 msgid "Ammo counts that rise in the air and shot events beyond the carried loadout."
 msgstr "Счётчики боеприпасов, растущие в воздухе, и события выстрелов сверх взятого боекомплекта."
 
@@ -1679,7 +1679,7 @@ msgid "DNS-rebinding allow-lists of the MCP transport."
 msgstr "Списки разрешённых адресов защиты от DNS-rebinding для транспорта MCP."
 
 #. anticheat_schema:schema;element_schema.detectors.immortal.min_damage
-#: plugins/anticheat/schemas/anticheat_schema.yaml:471
+#: plugins/anticheat/schemas/anticheat_schema.yaml:477
 msgid ""
 "Damage fraction, 1 - life / life0, a hit has to raise by at least this much to count as real "
 "damage; a smaller rise counts as doing nothing."
@@ -1908,7 +1908,7 @@ msgid "Desanitize MissionScripting.lua after each update."
 msgstr "Снимать защиту с MissionScripting.lua после каждого обновления."
 
 #. anticheat_schema:schema;element_schema.detectors.envelope.dive_descent_ms
-#: plugins/anticheat/schemas/anticheat_schema.yaml:250
+#: plugins/anticheat/schemas/anticheat_schema.yaml:256
 msgid ""
 "Descending faster than this vertical speed in m/s exempts a sample from the airspeed rule; a dive"
 " is gravity, not airframe or engine. A sample above gross_speed_factor counts regardless. 0 "
@@ -2152,14 +2152,14 @@ msgid "Discord channel for the usage alarm (default admin)."
 msgstr "Канал Discord для оповещения о загрузке (по умолчанию admin)."
 
 #. anticheat_schema:schema;element_schema.channel
-#: plugins/anticheat/schemas/anticheat_schema.yaml:42
+#: plugins/anticheat/schemas/anticheat_schema.yaml:48
 msgid ""
 "Discord channel id for anti-cheat alerts and takeoff screenshots; absent = the server's admin "
 "channel."
 msgstr "ID канала Discord для оповещений античита и скриншотов взлёта; отсутствие = админ-канал сервера."
 
 #. anticheat_schema:schema;element_schema.screenshots.channel
-#: plugins/anticheat/schemas/anticheat_schema.yaml:103
+#: plugins/anticheat/schemas/anticheat_schema.yaml:109
 msgid ""
 "Discord channel id for takeoff screenshot alerts only; absent = the top-level channel, then the "
 "server's admin channel. Detector screenshot alerts stay on the top-level channel."
@@ -2532,7 +2532,7 @@ msgid "Display name of the badge."
 msgstr "Отображаемое имя значка."
 
 #. anticheat_schema:schema;element_schema.detectors.gun_range.max_range_m
-#: plugins/anticheat/schemas/anticheat_schema.yaml:332
+#: plugins/anticheat/schemas/anticheat_schema.yaml:338
 msgid "Distance beyond which a gun hit is reported as a finding."
 msgstr "Дистанция, сверх которой попадание из пушки сообщается как находка."
 
@@ -2867,20 +2867,20 @@ msgstr "Обнаружения ошибок, которые следует от�
 #. anticheat_schema:schema;element_schema.detectors.hit_without_shot.enabled
 #. anticheat_schema:schema;element_schema.detectors.immortal.enabled
 #. anticheat_schema:schema;element_schema.detectors.unlimited_weapons.enabled
-#: plugins/anticheat/schemas/anticheat_schema.yaml:120
-#: plugins/anticheat/schemas/anticheat_schema.yaml:161
-#: plugins/anticheat/schemas/anticheat_schema.yaml:196
-#: plugins/anticheat/schemas/anticheat_schema.yaml:267
-#: plugins/anticheat/schemas/anticheat_schema.yaml:308
-#: plugins/anticheat/schemas/anticheat_schema.yaml:343
-#: plugins/anticheat/schemas/anticheat_schema.yaml:412
-#: plugins/anticheat/schemas/anticheat_schema.yaml:447
-#: plugins/anticheat/schemas/anticheat_schema.yaml:500
+#: plugins/anticheat/schemas/anticheat_schema.yaml:126
+#: plugins/anticheat/schemas/anticheat_schema.yaml:167
+#: plugins/anticheat/schemas/anticheat_schema.yaml:202
+#: plugins/anticheat/schemas/anticheat_schema.yaml:273
+#: plugins/anticheat/schemas/anticheat_schema.yaml:314
+#: plugins/anticheat/schemas/anticheat_schema.yaml:349
+#: plugins/anticheat/schemas/anticheat_schema.yaml:418
+#: plugins/anticheat/schemas/anticheat_schema.yaml:453
+#: plugins/anticheat/schemas/anticheat_schema.yaml:506
 msgid "Evaluate this detector; false produces no evidence row, flag or alert."
 msgstr "Вычислять этот детектор; false не создаёт строку доказательств, флаг или оповещение."
 
 #. anticheat_schema:schema;element_schema.detectors.injected_spawn.enabled
-#: plugins/anticheat/schemas/anticheat_schema.yaml:378
+#: plugins/anticheat/schemas/anticheat_schema.yaml:384
 msgid "Evaluate this detector; false produces no incident row or alert."
 msgstr "Вычислять этот детектор; false не создаёт строку инцидента или оповещение."
 
@@ -2980,7 +2980,7 @@ msgid "Fallback destination match distance in meters."
 msgstr "Запасное расстояние совпадения пункта назначения в метрах."
 
 #. anticheat_schema:schema;element_schema.detectors.envelope.g_limit_default
-#: plugins/anticheat/schemas/anticheat_schema.yaml:220
+#: plugins/anticheat/schemas/anticheat_schema.yaml:226
 msgid "Fallback load factor limit in g when the DCS descriptor reports no NyMax for the aircraft type."
 msgstr ""
 "Резервный предел перегрузки в g, когда дескриптор DCS не сообщает NyMax для типа летательного "
@@ -2997,7 +2997,7 @@ msgid "Fallback points for kills matching no other rule."
 msgstr "Запасные очки за убийства, не подпадающие ни под одно другое правило."
 
 #. anticheat_schema:schema;element_schema.detectors.envelope.max_speed_ms
-#: plugins/anticheat/schemas/anticheat_schema.yaml:238
+#: plugins/anticheat/schemas/anticheat_schema.yaml:244
 msgid ""
 "Fallback true airspeed limit in m/s when the airframe reports no speedMax; sustained readings "
 "above it are a finding. 0 disables this fallback, an airframe limit still applies."
@@ -3216,12 +3216,12 @@ msgid "Free-space warnings for the DCS and system drives."
 msgstr "Предупреждения о свободном месте для дисков DCS и системы."
 
 #. anticheat_schema:schema;element_schema.detectors.fuel
-#: plugins/anticheat/schemas/anticheat_schema.yaml:115
+#: plugins/anticheat/schemas/anticheat_schema.yaml:121
 msgid "Fuel rising in the air without a legal cause."
 msgstr "Топливо, растущее в воздухе без законной причины."
 
 #. anticheat_schema:schema;element_schema.detectors.fuel_flatline
-#: plugins/anticheat/schemas/anticheat_schema.yaml:156
+#: plugins/anticheat/schemas/anticheat_schema.yaml:162
 msgid "Fuel that never moves while the aircraft is flying."
 msgstr "Топливо, которое не меняется, пока летательный аппарат в полёте."
 
@@ -3372,7 +3372,7 @@ msgid "Grow a process only above this load per assigned core."
 msgstr "Расширять процесс только выше этой нагрузки на назначенное ядро."
 
 #. anticheat_schema:schema;element_schema.detectors.gun_range
-#: plugins/anticheat/schemas/anticheat_schema.yaml:303
+#: plugins/anticheat/schemas/anticheat_schema.yaml:309
 msgid "Gun hits beyond the configured maximum range."
 msgstr "Попадания из пушки сверх настроенной максимальной дальности."
 
@@ -3452,12 +3452,12 @@ msgid "Highest zoom level this map layer is shown at."
 msgstr "Максимальный уровень зума, на котором показывается этот слой карты."
 
 #. anticheat_schema:schema;element_schema.detectors.immortal
-#: plugins/anticheat/schemas/anticheat_schema.yaml:442
+#: plugins/anticheat/schemas/anticheat_schema.yaml:448
 msgid "Hits on a player aircraft that do not reduce its damage meter."
 msgstr "Попадания по летательному аппарату игрока, которые не уменьшают его шкалу урона."
 
 #. anticheat_schema:schema;element_schema.detectors.immortal.min_hits
-#: plugins/anticheat/schemas/anticheat_schema.yaml:477
+#: plugins/anticheat/schemas/anticheat_schema.yaml:483
 msgid ""
 "Hits that each raised the damage meter by less than min_damage inside window_s that raise a "
 "statistical finding."
@@ -3530,6 +3530,17 @@ msgid ""
 msgstr ""
 "Сколько дней тикет может оставаться без движения, прежде чем закроется сам. Тишина отсчитывается "
 "от последнего сообщения в ветке или от момента открытия тикета, если в нём никто не писал."
+
+#. anticheat_schema:schema;element_schema.retention_days
+#: plugins/anticheat/schemas/anticheat_schema.yaml:43
+msgid ""
+"How long stored anti-cheat screenshots, Tacview clips and closed sessions are kept, in days (0 "
+"keeps them forever). A daily cleanup deletes older rows and their files on the node; evidence of "
+"confirmed findings is moved to Screenshots/evidences and kept permanently."
+msgstr ""
+"Сколько дней хранятся сохранённые скриншоты античита, клипы Tacview и завершённые сессии (0 "
+"хранит их вечно). Ежедневная очистка удаляет старые строки и их файлы на узле; доказательства "
+"подтверждённых находок перемещаются в Screenshots/evidences и хранятся постоянно."
 
 #. tickets_schema:schema;tickets_auto_close_schema.warn_days
 #: plugins/tickets/schemas/tickets_schema.yaml:152
@@ -3947,12 +3958,12 @@ msgid "Log the preset modifications applied to each mission."
 msgstr "Логировать изменения пресетов, применённые к каждой миссии."
 
 #. anticheat_schema:schema;element_schema.probe.shots
-#: plugins/anticheat/schemas/anticheat_schema.yaml:58
+#: plugins/anticheat/schemas/anticheat_schema.yaml:64
 msgid "Log the raw S_EVENT_SHOT payload at INFO."
 msgstr "Записывать исходные данные S_EVENT_SHOT на уровне INFO."
 
 #. anticheat_schema:schema;element_schema.probe.timing
-#: plugins/anticheat/schemas/anticheat_schema.yaml:63
+#: plugins/anticheat/schemas/anticheat_schema.yaml:69
 msgid "Log tick and flush durations at INFO at most once per minute."
 msgstr "Записывать длительности тика и сброса на уровне INFO не чаще раза в минуту."
 
@@ -4601,10 +4612,9 @@ msgid "Minimum number of database connections kept in the pool."
 msgstr "Минимальное число подключений к базе данных в пуле."
 
 #. anticheat_schema:schema;element_schema.alerts.cooldown_s
-#: plugins/anticheat/schemas/anticheat_schema.yaml:80
-#, fuzzy
+#: plugins/anticheat/schemas/anticheat_schema.yaml:86
 msgid "Minimum seconds between two alerts for the same player and detector."
-msgstr "Минуты между двумя сканированиями каталога экспорта."
+msgstr "Минимум секунд между двумя оповещениями для одного игрока и детектора."
 
 #. anticheat_schema:schema;element_schema.detectors.allowed_weapons.cooldown_s
 #. anticheat_schema:schema;element_schema.detectors.displacement.cooldown_s
@@ -4615,18 +4625,17 @@ msgstr "Минуты между двумя сканированиями ката
 #. anticheat_schema:schema;element_schema.detectors.hit_without_shot.cooldown_s
 #. anticheat_schema:schema;element_schema.detectors.immortal.cooldown_s
 #. anticheat_schema:schema;element_schema.detectors.unlimited_weapons.cooldown_s
-#: plugins/anticheat/schemas/anticheat_schema.yaml:138
-#: plugins/anticheat/schemas/anticheat_schema.yaml:179
-#: plugins/anticheat/schemas/anticheat_schema.yaml:214
-#: plugins/anticheat/schemas/anticheat_schema.yaml:285
-#: plugins/anticheat/schemas/anticheat_schema.yaml:326
-#: plugins/anticheat/schemas/anticheat_schema.yaml:361
-#: plugins/anticheat/schemas/anticheat_schema.yaml:430
-#: plugins/anticheat/schemas/anticheat_schema.yaml:465
-#: plugins/anticheat/schemas/anticheat_schema.yaml:518
-#, fuzzy
+#: plugins/anticheat/schemas/anticheat_schema.yaml:144
+#: plugins/anticheat/schemas/anticheat_schema.yaml:185
+#: plugins/anticheat/schemas/anticheat_schema.yaml:220
+#: plugins/anticheat/schemas/anticheat_schema.yaml:291
+#: plugins/anticheat/schemas/anticheat_schema.yaml:332
+#: plugins/anticheat/schemas/anticheat_schema.yaml:367
+#: plugins/anticheat/schemas/anticheat_schema.yaml:436
+#: plugins/anticheat/schemas/anticheat_schema.yaml:471
+#: plugins/anticheat/schemas/anticheat_schema.yaml:524
 msgid "Minimum seconds between two findings of this detector for one player."
-msgstr "Минуты между двумя сканированиями каталога экспорта."
+msgstr "Минимум секунд между двумя находками этого детектора для одного игрока."
 
 #. realweather_schema:schema;instance_realweather_schema.options.weather.dust.visibility-minimum
 #: extensions/realweather/schemas/realweather_schema.yaml:808
@@ -4715,7 +4724,7 @@ msgid "Miscellaneous options.lua settings to apply."
 msgstr "Разные настройки из options.lua для применения."
 
 #. anticheat_schema:schema;element_schema.detectors.hit_without_shot
-#: plugins/anticheat/schemas/anticheat_schema.yaml:338
+#: plugins/anticheat/schemas/anticheat_schema.yaml:344
 msgid ""
 "Missile, rocket or bomb hits by a player who has no shot event at all in the session; any prior "
 "shot clears the hit regardless of weapon name, weapon id or age. Gun hits are excluded and "
@@ -4898,7 +4907,7 @@ msgid "Multiplier applied to credits earned on proper landings."
 msgstr "Множитель для очков, заработанных за правильные посадки."
 
 #. anticheat_schema:schema;element_schema.detectors.envelope.speed_margin
-#: plugins/anticheat/schemas/anticheat_schema.yaml:244
+#: plugins/anticheat/schemas/anticheat_schema.yaml:250
 msgid ""
 "Multiplier applied to the DCS airframe speedMax limit before a speed reading counts as a finding;"
 " speedMax is the level-flight top speed."
@@ -4907,7 +4916,7 @@ msgstr ""
 "находкой; speedMax — максимальная скорость горизонтального полёта."
 
 #. anticheat_schema:schema;element_schema.detectors.envelope.g_margin
-#: plugins/anticheat/schemas/anticheat_schema.yaml:226
+#: plugins/anticheat/schemas/anticheat_schema.yaml:232
 msgid "Multiplier applied to the airframe limit before a turn rate counts as a finding."
 msgstr "Множитель, применяемый к пределу планера, прежде чем скорость поворота считается находкой."
 
@@ -4917,7 +4926,7 @@ msgid "Multiplier applied to the generated wind speed."
 msgstr "Множитель, применяемый к сгенерированной скорости ветра."
 
 #. anticheat_schema:schema;element_schema.detectors.envelope.gross_speed_factor
-#: plugins/anticheat/schemas/anticheat_schema.yaml:256
+#: plugins/anticheat/schemas/anticheat_schema.yaml:262
 msgid ""
 "Multiplier on the airframe speed limit above which a sample counts regardless of vertical speed "
 "and a speed finding is critical immediately; 1.6x the airframe limit stands above any drag-"
@@ -4930,7 +4939,7 @@ msgstr ""
 "или ниже находка статистическая и усиливается при повторении."
 
 #. anticheat_schema:schema;element_schema.detectors.displacement.margin
-#: plugins/anticheat/schemas/anticheat_schema.yaml:291
+#: plugins/anticheat/schemas/anticheat_schema.yaml:297
 msgid "Multiplier on the displacement a sample interval can plausibly cover."
 msgstr "Множитель к перемещению, которое интервал выборки может правдоподобно покрыть."
 
@@ -5587,7 +5596,7 @@ msgid "Path of a file or directory copied into the mission."
 msgstr "Путь к файлу или каталогу, копируемому в миссию."
 
 #. anticheat_schema:schema;element_schema.detectors.allowed_weapons.data_file
-#: plugins/anticheat/schemas/anticheat_schema.yaml:541
+#: plugins/anticheat/schemas/anticheat_schema.yaml:547
 msgid ""
 "Path to an allowed-weapons JSON file used directly instead of generating one; empty generates the"
 " matrix from the DCS installation and the instance's mods (the shipped allowed_weapons.json is "
@@ -5711,7 +5720,7 @@ msgid "Penalty points that trigger this punishment."
 msgstr "Штрафные очки, запускающие это наказание."
 
 #. anticheat_schema:schema;element_schema.detectors.allowed_weapons.exemptions
-#: plugins/anticheat/schemas/anticheat_schema.yaml:524
+#: plugins/anticheat/schemas/anticheat_schema.yaml:530
 msgid ""
 "Per-aircraft weapon exemptions keyed by aircraft typeName (the detector's typeName): each value "
 "lists weapon typeNames exempted on that aircraft only, exact or case-sensitive shell pattern (*, "
@@ -5735,7 +5744,7 @@ msgid "Per-coalition ATC frequencies used when enforce_atc is on."
 msgstr "Частоты ATC для каждой коалиции при включённом enforce_atc."
 
 #. anticheat_schema:schema;element_schema.detectors
-#: plugins/anticheat/schemas/anticheat_schema.yaml:109
+#: plugins/anticheat/schemas/anticheat_schema.yaml:115
 msgid "Per-detector blocks. Omit a key to keep the built-in default."
 msgstr "Блоки по детекторам. Пропустите ключ, чтобы оставить встроенное значение по умолчанию."
 
@@ -6052,7 +6061,7 @@ msgid "Port the bot uses to communicate with this instance."
 msgstr "Порт, через который бот связывается с этим инстансом."
 
 #. anticheat_schema:schema;element_schema.detectors.displacement
-#: plugins/anticheat/schemas/anticheat_schema.yaml:262
+#: plugins/anticheat/schemas/anticheat_schema.yaml:268
 msgid "Position jumps larger than the sample interval can plausibly cover."
 msgstr "Скачки позиции больше, чем интервал выборки может правдоподобно покрыть."
 
@@ -6082,7 +6091,7 @@ msgid "Post an automatic picture at regular intervals."
 msgstr "Публиковать автоматический снимок через равные интервалы."
 
 #. anticheat_schema:schema;element_schema.alerts.mention
-#: plugins/anticheat/schemas/anticheat_schema.yaml:85
+#: plugins/anticheat/schemas/anticheat_schema.yaml:91
 msgid "Post the alert without pinging admins when false; the message is still sent."
 msgstr "При false публиковать оповещение без упоминания администраторов; сообщение всё равно отправляется."
 
@@ -6605,7 +6614,7 @@ msgid "Rewrite the mission file before loading it."
 msgstr "Перезаписывать файл миссии перед загрузкой."
 
 #. anticheat_schema:schema;element_schema.detectors.fuel.gauge_floor
-#: plugins/anticheat/schemas/anticheat_schema.yaml:144
+#: plugins/anticheat/schemas/anticheat_schema.yaml:150
 msgid "Rise above the fuel gauge's own resolution, as a fraction of capacity, that counts as a finding."
 msgstr ""
 "Прирост выше собственного разрешения датчика топлива, как доля ёмкости, который считается "
@@ -6844,7 +6853,7 @@ msgstr ""
 "опубликован напрямую."
 
 #. anticheat_schema:schema;element_schema.screenshots
-#: plugins/anticheat/schemas/anticheat_schema.yaml:91
+#: plugins/anticheat/schemas/anticheat_schema.yaml:97
 msgid "Screenshots of players, captured once per connection session."
 msgstr "Скриншоты игроков, снимаемые один раз за сессию подключения."
 
@@ -6881,7 +6890,7 @@ msgid "Seconds a popup message stays visible."
 msgstr "Секунды, в течение которых всплывающее сообщение остаётся видимым."
 
 #. anticheat_schema:schema;element_schema.detectors.fuel.give_up_s
-#: plugins/anticheat/schemas/anticheat_schema.yaml:150
+#: plugins/anticheat/schemas/anticheat_schema.yaml:156
 msgid ""
 "Seconds a rise has to persist before it is evidence; a shorter one is treated as a gauge or "
 "script glitch."
@@ -6934,14 +6943,14 @@ msgid "Seconds a weapon is kept after its last update."
 msgstr "Сколько секунд единица оружия хранится после своего последнего обновления."
 
 #. anticheat_schema:schema;element_schema.detectors.immortal.settle_s
-#: plugins/anticheat/schemas/anticheat_schema.yaml:489
+#: plugins/anticheat/schemas/anticheat_schema.yaml:495
 msgid "Seconds after a hit during which the highest damage reading is taken as the damage the hit caused."
 msgstr ""
 "Секунды после попадания, в течение которых наибольшее показание урона принимается за урон, "
 "причинённый попаданием."
 
 #. anticheat_schema:schema;element_schema.detectors.unlimited_weapons.warmup_s
-#: plugins/anticheat/schemas/anticheat_schema.yaml:436
+#: plugins/anticheat/schemas/anticheat_schema.yaml:442
 msgid ""
 "Seconds after a new aircraft first appears during which a rise in the air is not reported while "
 "DCS populates the loadout; shot counts are never gated. 0 disables the warmup."
@@ -6951,7 +6960,7 @@ msgstr ""
 "отключает прогрев."
 
 #. anticheat_schema:schema;element_schema.detectors.injected_spawn.cooldown_s
-#: plugins/anticheat/schemas/anticheat_schema.yaml:401
+#: plugins/anticheat/schemas/anticheat_schema.yaml:407
 msgid "Seconds after an incident before another one can be raised on the same server."
 msgstr "Секунды после инцидента, прежде чем на том же сервере можно поднять следующий."
 
@@ -6966,7 +6975,7 @@ msgid "Seconds after death before a player is kicked."
 msgstr "Секунды после смерти до кика игрока."
 
 #. anticheat_schema:schema;element_schema.detectors.hit_without_shot.restart_grace_s
-#: plugins/anticheat/schemas/anticheat_schema.yaml:367
+#: plugins/anticheat/schemas/anticheat_schema.yaml:373
 msgid ""
 "Seconds after ledger start or reset during which a non-gun hit with no shot event is not "
 "reported; a bot restarted mid-sortie starts with an empty ledger, so weapons launched before the "
@@ -7063,7 +7072,7 @@ msgid "Seconds between two reads of the Discord audit log."
 msgstr "Секунды между двумя чтениями журнала аудита Discord."
 
 #. anticheat_schema:schema;element_schema.detectors.displacement.max_gap_s
-#: plugins/anticheat/schemas/anticheat_schema.yaml:297
+#: plugins/anticheat/schemas/anticheat_schema.yaml:303
 msgid ""
 "Seconds between two samples before the aircraft counts as unobserved; a longer gap resets the "
 "track and is never a displacement."
@@ -7087,7 +7096,7 @@ msgid "Seconds left before the voting closes."
 msgstr "Секунды до закрытия голосования."
 
 #. anticheat_schema:schema;element_schema.detectors.fuel_flatline.window_s
-#: plugins/anticheat/schemas/anticheat_schema.yaml:185
+#: plugins/anticheat/schemas/anticheat_schema.yaml:191
 msgid "Seconds of constant fuel while flying that counts as a statistical finding."
 msgstr "Сколько секунд неизменного топлива в полёте считаются статистической находкой."
 
@@ -7154,7 +7163,7 @@ msgid "Seconds to wait for repair after ejecting without being hit."
 msgstr "Секунды ожидания ремонта после катапультирования без попадания."
 
 #. anticheat_schema:schema;element_schema.detectors.injected_spawn.window_s
-#: plugins/anticheat/schemas/anticheat_schema.yaml:389
+#: plugins/anticheat/schemas/anticheat_schema.yaml:395
 msgid "Seconds within which un-attributed births have to land to count as one incident."
 msgstr ""
 "Секунды, в пределах которых неатрибутированные появления должны произойти, чтобы считаться одним "
@@ -7185,7 +7194,7 @@ msgid "Section applied to all of your DCS servers."
 msgstr "Раздел, применяемый ко всем вашим серверам DCS."
 
 #. anticheat_schema:schema;element_schema.alerts.enabled
-#: plugins/anticheat/schemas/anticheat_schema.yaml:74
+#: plugins/anticheat/schemas/anticheat_schema.yaml:80
 msgid ""
 "Send admin alerts for critical findings; false keeps recording evidence and flags without "
 "alerting."
@@ -7210,22 +7219,22 @@ msgstr "Отправлять анонимных посетителей сраз�
 #. anticheat_schema:schema;element_schema.detectors.hit_without_shot.alert
 #. anticheat_schema:schema;element_schema.detectors.injected_spawn.alert
 #. anticheat_schema:schema;element_schema.detectors.unlimited_weapons.alert
-#: plugins/anticheat/schemas/anticheat_schema.yaml:125
-#: plugins/anticheat/schemas/anticheat_schema.yaml:201
-#: plugins/anticheat/schemas/anticheat_schema.yaml:272
-#: plugins/anticheat/schemas/anticheat_schema.yaml:313
-#: plugins/anticheat/schemas/anticheat_schema.yaml:348
-#: plugins/anticheat/schemas/anticheat_schema.yaml:383
-#: plugins/anticheat/schemas/anticheat_schema.yaml:417
+#: plugins/anticheat/schemas/anticheat_schema.yaml:131
+#: plugins/anticheat/schemas/anticheat_schema.yaml:207
+#: plugins/anticheat/schemas/anticheat_schema.yaml:278
+#: plugins/anticheat/schemas/anticheat_schema.yaml:319
+#: plugins/anticheat/schemas/anticheat_schema.yaml:354
+#: plugins/anticheat/schemas/anticheat_schema.yaml:389
+#: plugins/anticheat/schemas/anticheat_schema.yaml:423
 msgid "Send the admin alert for a critical finding of this detector."
 msgstr "Отправлять оповещение администраторам о критической находке этого детектора."
 
 #. anticheat_schema:schema;element_schema.detectors.allowed_weapons.alert
 #. anticheat_schema:schema;element_schema.detectors.fuel_flatline.alert
 #. anticheat_schema:schema;element_schema.detectors.immortal.alert
-#: plugins/anticheat/schemas/anticheat_schema.yaml:166
-#: plugins/anticheat/schemas/anticheat_schema.yaml:452
-#: plugins/anticheat/schemas/anticheat_schema.yaml:505
+#: plugins/anticheat/schemas/anticheat_schema.yaml:172
+#: plugins/anticheat/schemas/anticheat_schema.yaml:458
+#: plugins/anticheat/schemas/anticheat_schema.yaml:511
 msgid "Send the admin alert for a finding of this detector; it is statistical, so it never alerts."
 msgstr ""
 "Отправлять оповещение администраторам о находке этого детектора; она статистическая, поэтому "
@@ -7418,7 +7427,7 @@ msgid "Shift the mission start time."
 msgstr "Сдвигать время старта миссии."
 
 #. anticheat_schema:schema;element_schema.probe.ammo
-#: plugins/anticheat/schemas/anticheat_schema.yaml:53
+#: plugins/anticheat/schemas/anticheat_schema.yaml:59
 msgid "Ship each player's ammo list with acSamples when it changed and log it at INFO."
 msgstr ""
 "Отправлять список боеприпасов каждого игрока вместе с acSamples, когда он изменился, и записывать"
@@ -8164,7 +8173,7 @@ msgid "Transient objects (missiles, bombs, projectiles)."
 msgstr "Кратковременные объекты (ракеты, бомбы, артиллерийские снаряды)."
 
 #. anticheat_schema:schema;element_schema.detectors.envelope
-#: plugins/anticheat/schemas/anticheat_schema.yaml:191
+#: plugins/anticheat/schemas/anticheat_schema.yaml:197
 msgid ""
 "Turn rate implying a load factor above the DCS airframe NyMax limit, or true airspeed above the "
 "DCS speedMax limit."
@@ -8286,12 +8295,12 @@ msgid "URL-safe path segment of the site; the root site's is empty."
 msgstr "URL-безопасный сегмент пути сайта; у корневого сайта он пуст."
 
 #. anticheat_schema:schema;element_schema.detectors.injected_spawn
-#: plugins/anticheat/schemas/anticheat_schema.yaml:373
+#: plugins/anticheat/schemas/anticheat_schema.yaml:379
 msgid "Un-attributed births and weapons whose owner byte differs from their initiator's."
 msgstr "Неатрибутированные появления и оружие, у которого байт владельца отличается от байта инициатора."
 
 #. anticheat_schema:schema;element_schema.detectors.injected_spawn.min_events
-#: plugins/anticheat/schemas/anticheat_schema.yaml:395
+#: plugins/anticheat/schemas/anticheat_schema.yaml:401
 msgid "Un-attributed births inside the window that raise a critical incident."
 msgstr "Неатрибутированные появления внутри окна, поднимающие критический инцидент."
 
@@ -8632,12 +8641,12 @@ msgid "Warning time in seconds before the restart."
 msgstr "Время предупреждения в секундах до перезапуска."
 
 #. anticheat_schema:schema;element_schema.detectors.allowed_weapons.exemptions.regex;(.+)
-#: plugins/anticheat/schemas/anticheat_schema.yaml:534
+#: plugins/anticheat/schemas/anticheat_schema.yaml:540
 msgid "Weapon typeName patterns exempted for this aircraft type only."
 msgstr "Шаблоны typeName оружия, исключённые только для этого типа летательного аппарата."
 
 #. anticheat_schema:schema;element_schema.detectors.allowed_weapons
-#: plugins/anticheat/schemas/anticheat_schema.yaml:495
+#: plugins/anticheat/schemas/anticheat_schema.yaml:501
 msgid ""
 "Weapons carried or fired that the aircraft type's own DCS data does not allow; a finding is "
 "statistical and escalates on repetition."
@@ -8706,15 +8715,15 @@ msgstr "Приветственное сообщение, отправляемо�
 #. anticheat_schema:schema;element_schema.detectors.hit_without_shot.screenshot
 #. anticheat_schema:schema;element_schema.detectors.immortal.screenshot
 #. anticheat_schema:schema;element_schema.detectors.unlimited_weapons.screenshot
-#: plugins/anticheat/schemas/anticheat_schema.yaml:132
-#: plugins/anticheat/schemas/anticheat_schema.yaml:173
-#: plugins/anticheat/schemas/anticheat_schema.yaml:208
-#: plugins/anticheat/schemas/anticheat_schema.yaml:279
-#: plugins/anticheat/schemas/anticheat_schema.yaml:320
-#: plugins/anticheat/schemas/anticheat_schema.yaml:355
-#: plugins/anticheat/schemas/anticheat_schema.yaml:424
-#: plugins/anticheat/schemas/anticheat_schema.yaml:459
-#: plugins/anticheat/schemas/anticheat_schema.yaml:512
+#: plugins/anticheat/schemas/anticheat_schema.yaml:138
+#: plugins/anticheat/schemas/anticheat_schema.yaml:179
+#: plugins/anticheat/schemas/anticheat_schema.yaml:214
+#: plugins/anticheat/schemas/anticheat_schema.yaml:285
+#: plugins/anticheat/schemas/anticheat_schema.yaml:326
+#: plugins/anticheat/schemas/anticheat_schema.yaml:361
+#: plugins/anticheat/schemas/anticheat_schema.yaml:430
+#: plugins/anticheat/schemas/anticheat_schema.yaml:465
+#: plugins/anticheat/schemas/anticheat_schema.yaml:518
 msgid ""
 "What a critical finding of this detector does: none no capture; evidence stores the screenshot on"
 " the node with an ac_screenshots row; alert sends it with the alert; both does both."
@@ -8736,7 +8745,7 @@ msgstr ""
 "включают нейтралов и их собственные позывные."
 
 #. anticheat_schema:schema;element_schema.screenshots.takeoff
-#: plugins/anticheat/schemas/anticheat_schema.yaml:98
+#: plugins/anticheat/schemas/anticheat_schema.yaml:104
 msgid ""
 "What happens on a player's first takeoff in a connection session: none disables the capture; "
 "evidence stores the screenshot on the server node with an ac_screenshots row; alert sends it with"
@@ -9017,12 +9026,12 @@ msgid "Wind stability factor between 0.0 and 1.0."
 msgstr "Коэффициент стабильности ветра между 0.0 и 1.0."
 
 #. anticheat_schema:schema;element_schema.detectors.envelope.window_s
-#: plugins/anticheat/schemas/anticheat_schema.yaml:232
+#: plugins/anticheat/schemas/anticheat_schema.yaml:238
 msgid "Window over which an over-limit load factor has to hold to count as sustained."
 msgstr "Окно, в течение которого перегрузка сверх предела должна держаться, чтобы считаться устойчивой."
 
 #. anticheat_schema:schema;element_schema.detectors.immortal.window_s
-#: plugins/anticheat/schemas/anticheat_schema.yaml:483
+#: plugins/anticheat/schemas/anticheat_schema.yaml:489
 msgid "Window over which the under-damaging hits have to land to count as one statistical finding."
 msgstr ""
 "Окно, в котором попадания с недостаточным уроном должны произойти, чтобы считаться одной "
@@ -9120,7 +9129,7 @@ msgid "managed_by values this account may see and act on."
 msgstr "Значения managed_by, которые эта учётная запись может видеть и изменять."
 
 #. anticheat_schema:schema;element_schema.probe
-#: plugins/anticheat/schemas/anticheat_schema.yaml:48
+#: plugins/anticheat/schemas/anticheat_schema.yaml:54
 msgid "temporary diagnostic"
 msgstr "временная диагностика"
 

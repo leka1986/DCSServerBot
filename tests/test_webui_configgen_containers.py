@@ -27,14 +27,17 @@ import json
 import re
 import shutil
 import subprocess
+import urllib.parse
 from pathlib import Path
 
 import pytest
+import yaml
 
 from conftest import asgi_client
 from services.webservice import configgen
 from services.webservice.pages import settings as settings_page
 from test_webui_dashboard import BOT_YAML, _build, _hash, _login
+from test_webui_settings_scope import node_data, scope_dir  # noqa: F401  (fixtures)
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 CONFIGGEN_JS = REPO_ROOT / "services" / "webservice" / "static" / "configgen.js"
@@ -71,6 +74,22 @@ mapping:
           name: {type: str, nullable: false, range: {min: 1}}
 """
 REGEX_FIXTURE = "commands:\n  greet.user:\n    name: hello\n"
+
+ALLOWEMPTY_SCHEMA = """\
+type: map
+nullable: false
+mapping:
+  commands:
+    type: map
+    nullable: false
+    mapping:
+      regex;(.+):
+        type: map
+        nullable: false
+        allowempty: true
+        mapping:
+          name: {type: str, nullable: false, range: {min: 1}}
+"""
 
 SIBLING_SCHEMA = """\
 type: map
@@ -155,10 +174,39 @@ def _csrf_and_revision(page: str) -> tuple[str, str]:
     return csrf, revision
 
 
+def _without_templates(page: str) -> str:
+    """*page* with every ``<template>`` block removed, NESTING-AWARE (a nested template's closing
+    tag must not end the outer block)."""
+    out: list[str] = []
+    index = 0
+    while True:
+        start = page.find("<template", index)
+        if start == -1:
+            out.append(page[index:])
+            break
+        out.append(page[index:start])
+        position = page.find(">", start) + 1
+        depth = 1
+        while depth:
+            nxt = page.find("<template", position)
+            end = page.find("</template>", position)
+            if end == -1:
+                position = len(page)
+                break
+            if nxt != -1 and nxt < end:
+                depth += 1
+                position = page.find(">", nxt) + 1
+            else:
+                depth -= 1
+                position = end + len("</template>")
+        index = position
+    return "".join(out)
+
+
 def _posted_form(page: str) -> dict:
     """Every ``f.`` field a browser WOULD post for *page* — the ``<template>`` contents (inert in a
     real browser) are stripped, so the page's own real inputs are what is reproduced."""
-    page = re.sub(r"<template\b.*?</template>", "", page, flags=re.S)
+    page = _without_templates(page)
     form = {}
     for tag in re.findall(r"<(?:input|textarea)\b[^>]*>", page):
         name = re.search(r'name="([^"]*)"', tag)
@@ -388,6 +436,23 @@ async def test_a_new_regex_entry_with_a_free_key_is_added(patched):
     assert "greet.user:" in after and "name: hello" in after
 
 
+@pytest.mark.asyncio
+async def test_an_unchanged_save_keeps_a_whitespace_keyed_entry_and_its_unknown_sub_keys(patched):
+    """A quoted key with leading/trailing spaces is legal YAML; an unchanged save must keep the entry,
+    its schema-unknown sub-key and the file byte-identical (the ``__key`` echo test strips both sides)."""
+    fixture = 'commands:\n  "  server":\n    name: hi\n    unknown: keep\n'
+    config_dir = patched(fixture, ALLOWEMPTY_SCHEMA)
+    app = _app(config_dir)
+    async with asgi_client(app) as client:
+        await _login(client, "staff")
+        page = (await client.get(settings_page.SETTINGS_MAIN_PATH)).text
+        assert 'name="f.commands.  server.__key" value="  server"' in page
+        landed = await _open_and_post(client, page)
+    assert (config_dir / "main.yaml").read_text(encoding="utf-8") == fixture
+    banner = re.search('notice-msg">([^<]*)<', landed)
+    assert html.unescape(banner.group(1)) == settings_page.SAVED_NO_CHANGE
+
+
 _requires_node = pytest.mark.skipif(shutil.which("node") is None,
                                     reason="node is not installed: the shipped script cannot be run")
 
@@ -410,6 +475,58 @@ def test_a_seq_of_maps_can_be_emptied_in_the_shipped_script(configgen_script):
 
     """
     assert configgen_script["seqEmptied"] == {"rows": 0, "count": "0"}
+
+
+@_requires_node
+def test_a_nested_list_inside_a_regex_row_works_in_the_shipped_script(configgen_script):
+    """A regex entry whose value is a list: the new row's list gets the typed key, its Add/remove
+    act on the nearest list, and the outer regex row's X still removes the whole row."""
+    nested = configgen_script["nestedList"]
+    assert nested["afterAdd"] == {"rows": 2, "names": ["f.exemptions.Su-27", "f.exemptions.Su-27"]}
+    assert nested["afterRemove"] == {"rows": 1, "names": ["f.exemptions.Su-27"]}
+    assert nested["outerRowRemoved"] is True
+
+
+@_requires_node
+def test_nested_regex_renaming_works_at_depth_in_the_shipped_script(configgen_script):
+    """The outer key renames only the outer placeholder; the nested key renames only its own token."""
+    nested = configgen_script["nestedRegex"]
+    assert nested["templateNamesAfterOuter"] == [
+        "f.roles.12345.__key", "f.roles.12345.__KEY__1__.message"]
+    assert nested["nestedNames"] == [
+        "f.roles.12345.__key", "f.roles.12345.on_add.message"]
+    assert nested["outerNames"] == [
+        "f.roles.__key", "f.roles.12345.__key", "f.roles.12345.on_add.message"]
+    assert nested["attrAfter"] == "roles.12345"
+    assert nested["outerStillThere"] is True
+    assert nested["nestedRowsAfterRemove"] == 0
+
+
+@_requires_node
+def test_nested_seq_remove_renumber_and_add_clear_work_in_the_shipped_script(configgen_script):
+    nested = configgen_script["nestedSeq"]
+    assert nested["afterKey"]["attr"] == "roles.12345.settings"
+    assert nested["afterKey"]["names"] == [
+        "f.roles.12345.settings.__n",
+        "f.roles.12345.settings.0.value",
+        "f.roles.12345.settings.1.value",
+    ]
+    assert nested["afterRemove"] == {
+        "rows": 1,
+        "names": ["f.roles.12345.settings.__n", "f.roles.12345.settings.0.value"],
+        "count": "1",
+        "outerRows": 1,
+    }
+    assert nested["afterAdd"] == {
+        "rows": 2,
+        "names": [
+            "f.roles.12345.settings.__n",
+            "f.roles.12345.settings.0.value",
+            "f.roles.12345.settings.1.value",
+        ],
+        "count": "2",
+        "values": [["f.roles.12345.settings.0.value=b"], ["f.roles.12345.settings.1.value="]],
+    }
 
 
 @pytest.mark.asyncio
@@ -629,3 +746,447 @@ async def test_a_forged_out_of_range_row_index_refuses_the_save(patched):
         "the forged out-of-range index invented rows on disk"
     banner = re.search('notice-msg">([^<]*)<', landed)
     assert html.unescape(banner.group(1)) == settings_page.SAVE_REFUSED_UNPLACEABLE
+
+
+# ===================================== a keyed entry whose value is a seq of scalars (anticheat exemptions)
+
+ANTICHEAT_YAML = """\
+DEFAULT:
+  detectors:
+    allowed_weapons:
+      exemptions:
+        Su-27:
+          - weapons.missiles.PL_12
+        Su-33:
+          - weapons.missiles.PL_12
+"""
+
+ANTICHEAT_PATH = "DEFAULT.detectors.allowed_weapons.exemptions"
+
+
+@pytest.fixture
+def anticheat_dir(scope_dir):
+    """The scoped plugin page's temp config dir, with an anticheat exemptions block on disk."""
+    (scope_dir / "plugins" / "anticheat.yaml").write_text(ANTICHEAT_YAML, encoding="utf-8")
+    return scope_dir
+
+
+def _posted_pairs(page: str) -> list[tuple[str, str]]:
+    """Every ``f.`` field a browser WOULD post, as ordered pairs (repeated names preserved)."""
+    page = _without_templates(page)
+    out = []
+    for tag in re.findall(r"<(?:input|textarea)\b[^>]*>", page):
+        name = re.search(r'name="([^"]*)"', tag)
+        if not name or not name.group(1).startswith("f."):
+            continue
+        value = re.search(r'value="([^"]*)"', tag)
+        out.append((name.group(1), html.unescape(value.group(1)) if value else ""))
+    return out
+
+
+async def _post_pairs(client, page: str, pairs: list[tuple[str, str]],
+                     route: str = "/actions/settings/config/plugin/anticheat"):
+    csrf, revision = _csrf_and_revision(page)
+    payload = pairs + [("_csrf_token", csrf), ("_revision", revision)]
+    return await client.post(
+        route,
+        content=urllib.parse.urlencode(payload),
+        headers={"content-type": "application/x-www-form-urlencoded"})
+
+
+def _banner(landed: str) -> str:
+    match = re.search('notice-msg">([^<]*)<', landed)
+    return html.unescape(match.group(1))
+
+
+@pytest.mark.asyncio
+async def test_an_exemptions_entry_renders_its_list_rows(anticheat_dir, node_data):  # noqa: F811
+    """Each aircraft entry's weapon list is a row-list control bound to the entry's concrete path."""
+    app = _app(anticheat_dir)
+    async with asgi_client(app) as client:
+        await _login(client, "staff")
+        page = (await client.get("/settings/plugin/anticheat")).text
+    pairs = _posted_pairs(page)
+    assert (f"f.{ANTICHEAT_PATH}.Su-27", "weapons.missiles.PL_12") in pairs
+    assert (f"f.{ANTICHEAT_PATH}.Su-33", "weapons.missiles.PL_12") in pairs
+    assert f'data-cfg-list="{ANTICHEAT_PATH}.Su-27"' in page
+    # the new-entry template carries the placeholder the shipped script renames on a typed key
+    assert f'name="f.{ANTICHEAT_PATH}.__KEY__"' in page
+
+
+@pytest.mark.asyncio
+async def test_unchanged_save_of_exemptions_is_byte_identical(anticheat_dir, node_data):  # noqa: F811
+    app = _app(anticheat_dir)
+    async with asgi_client(app) as client:
+        await _login(client, "staff")
+        page = (await client.get("/settings/plugin/anticheat")).text
+        await _post_pairs(client, page, _posted_pairs(page))
+        landed = (await client.get("/settings/plugin/anticheat")).text
+    assert (anticheat_dir / "plugins" / "anticheat.yaml").read_text(encoding="utf-8") == ANTICHEAT_YAML
+    assert _banner(landed) == settings_page.SAVED_NO_CHANGE
+
+
+@pytest.mark.asyncio
+async def test_editing_an_exemptions_list_row_writes_the_new_list(anticheat_dir, node_data):  # noqa: F811
+    app = _app(anticheat_dir)
+    async with asgi_client(app) as client:
+        await _login(client, "staff")
+        page = (await client.get("/settings/plugin/anticheat")).text
+        target = f"f.{ANTICHEAT_PATH}.Su-27"
+        pairs = [(name, value) for name, value in _posted_pairs(page) if name != target]
+        pairs += [(target, "weapons.missiles.PL_12_EDIT"), (target, "weapons.missiles.R_27")]
+        await _post_pairs(client, page, pairs)
+        landed = (await client.get("/settings/plugin/anticheat")).text
+    assert (anticheat_dir / "plugins" / "anticheat.yaml").read_text(encoding="utf-8") == (
+        "DEFAULT:\n"
+        "  detectors:\n"
+        "    allowed_weapons:\n"
+        "      exemptions:\n"
+        "        Su-27:\n"
+        "          - weapons.missiles.PL_12_EDIT\n"
+        "          - weapons.missiles.R_27\n"
+        "        Su-33:\n"
+        "          - weapons.missiles.PL_12\n")
+    assert _banner(landed) == settings_page.SAVED_RESTART
+
+
+@pytest.mark.asyncio
+async def test_a_new_exemptions_entry_with_values_is_written(anticheat_dir, node_data):  # noqa: F811
+    app = _app(anticheat_dir)
+    async with asgi_client(app) as client:
+        await _login(client, "staff")
+        page = (await client.get("/settings/plugin/anticheat")).text
+        pairs = _posted_pairs(page)
+        pairs += [(f"f.{ANTICHEAT_PATH}.__key", "F-16"),
+                  (f"f.{ANTICHEAT_PATH}.F-16", "weapons.missiles.AIM_9")]
+        await _post_pairs(client, page, pairs)
+        landed = (await client.get("/settings/plugin/anticheat")).text
+    assert (anticheat_dir / "plugins" / "anticheat.yaml").read_text(encoding="utf-8") == (
+        ANTICHEAT_YAML.rstrip("\n") + "\n        F-16:\n          - weapons.missiles.AIM_9\n")
+    assert _banner(landed) == settings_page.SAVED_RESTART
+
+
+BOT_ROLES_YAML = """\
+roles:
+  Admin:
+    - specialk
+  DCS Admin:
+    - mod1
+  DCS:
+    - member1
+  Custom Squad:
+    - Alpha
+    - Bravo
+"""
+
+
+@pytest.mark.asyncio
+async def test_bot_roles_custom_entry_renders_and_saves_its_list(scope_dir, node_data):  # noqa: F811
+    """The same regex -> seq-of-text shape on the bot schema's ``roles`` mapping."""
+    (scope_dir / "services" / "bot.yaml").write_text(BOT_ROLES_YAML, encoding="utf-8")
+    app = _app(scope_dir)
+    async with asgi_client(app) as client:
+        await _login(client, "staff")
+        page = (await client.get("/settings/service/bot")).text
+        pairs = _posted_pairs(page)
+        assert ("f.roles.Custom Squad", "Alpha") in pairs
+        assert ("f.roles.Custom Squad", "Bravo") in pairs
+        target = "f.roles.Custom Squad"
+        pairs = [(name, value) for name, value in pairs if name != target]
+        pairs += [(target, "Alpha"), (target, "Charlie")]
+        csrf, revision = _csrf_and_revision(page)
+        pairs += [("_csrf_token", csrf), ("_revision", revision)]
+        response = await client.post(
+            "/actions/settings/config/service/bot",
+            content=urllib.parse.urlencode(pairs),
+            headers={"content-type": "application/x-www-form-urlencoded"})
+    assert response.status_code == 303
+    after = (scope_dir / "services" / "bot.yaml").read_text(encoding="utf-8")
+    assert "Custom Squad:\n    - Alpha\n    - Charlie\n" in after
+    assert "Admin:\n    - specialk\n" in after
+
+
+# ============================ a keyed entry whose value is a nested map / keyed map
+
+DISCORD_SCHEMA_PATH = REPO_ROOT / "plugins" / "discord" / "schemas" / "discord_schema.yaml"
+SRS_SCHEMA_PATH = REPO_ROOT / "plugins" / "srs" / "schemas" / "srs_schema.yaml"
+
+DISCORD_ROLES_YAML = """\
+DEFAULT:
+  roles:
+    '12345':
+      on_add:
+        message: welcome
+"""
+
+SRS_FREQS_YAML = """\
+DEFAULT:
+  atc_frequencies:
+    blue:
+      Airbase:
+        - 30000FM
+"""
+
+
+def _assert_valid(path: Path, schema_path: Path) -> None:
+    """The saved file accepted by the bot's OWN validator (the same set of schema files)."""
+    from core.utils import validators
+    validators.validate(str(path), configgen.schema_files_for(str(schema_path)),
+                        raise_exception=True)
+
+
+def _plugin_pairs_without(pairs, prefix: str):
+    return [(name, value) for name, value in pairs if not name.startswith(prefix)]
+
+
+@pytest.mark.asyncio
+async def test_a_nested_regex_entry_renders_its_entries_and_template_seeding(scope_dir, node_data):  # noqa: F811
+    (scope_dir / "plugins" / "discord.yaml").write_text(DISCORD_ROLES_YAML, encoding="utf-8")
+    app = _app(scope_dir)
+    async with asgi_client(app) as client:
+        await _login(client, "staff")
+        page = (await client.get("/settings/plugin/discord")).text
+    pairs = _posted_pairs(page)
+    assert ("f.DEFAULT.roles.12345.on_add.message", "welcome") in pairs
+    assert ("f.DEFAULT.roles.12345.on_add.__key", "on_add") in pairs
+    # the nested container on the row, and the seeded template at each level
+    assert 'data-cfg-regex="DEFAULT.roles"' in page
+    assert 'data-cfg-regex="DEFAULT.roles.12345"' in page
+    assert 'name="f.DEFAULT.roles.12345.__KEY__.message"' in page
+    assert 'name="f.DEFAULT.roles.__KEY__.__KEY__1__.message"' in page
+
+
+@pytest.mark.asyncio
+async def test_an_unchanged_save_of_nested_roles_is_byte_identical(scope_dir, node_data):  # noqa: F811
+    path = scope_dir / "plugins" / "discord.yaml"
+    path.write_text(DISCORD_ROLES_YAML, encoding="utf-8")
+    app = _app(scope_dir)
+    async with asgi_client(app) as client:
+        await _login(client, "staff")
+        page = (await client.get("/settings/plugin/discord")).text
+        await _post_pairs(client, page, _posted_pairs(page),
+                          route="/actions/settings/config/plugin/discord")
+        landed = (await client.get("/settings/plugin/discord")).text
+    assert path.read_text(encoding="utf-8") == DISCORD_ROLES_YAML
+    assert _banner(landed) == settings_page.SAVED_NO_CHANGE
+    _assert_valid(path, DISCORD_SCHEMA_PATH)
+
+
+@pytest.mark.asyncio
+async def test_editing_a_nested_roles_leaf_writes_it_at_the_concrete_path(scope_dir, node_data):  # noqa: F811
+    path = scope_dir / "plugins" / "discord.yaml"
+    path.write_text(DISCORD_ROLES_YAML, encoding="utf-8")
+    app = _app(scope_dir)
+    async with asgi_client(app) as client:
+        await _login(client, "staff")
+        page = (await client.get("/settings/plugin/discord")).text
+        target = "f.DEFAULT.roles.12345.on_add.message"
+        pairs = [(name, value) for name, value in _posted_pairs(page) if name != target]
+        pairs.append((target, "edited"))
+        await _post_pairs(client, page, pairs, route="/actions/settings/config/plugin/discord")
+    assert yaml.safe_load(path.read_text(encoding="utf-8")) == {
+        "DEFAULT": {"roles": {"12345": {"on_add": {"message": "edited"}}}}}
+    _assert_valid(path, DISCORD_SCHEMA_PATH)
+
+
+@pytest.mark.asyncio
+async def test_adding_a_nested_roles_entry_writes_exactly_that_key(scope_dir, node_data):  # noqa: F811
+    path = scope_dir / "plugins" / "discord.yaml"
+    path.write_text(DISCORD_ROLES_YAML, encoding="utf-8")
+    app = _app(scope_dir)
+    async with asgi_client(app) as client:
+        await _login(client, "staff")
+        page = (await client.get("/settings/plugin/discord")).text
+        pairs = _posted_pairs(page) + [
+            ("f.DEFAULT.roles.12345.__key", "on_leave"),
+            ("f.DEFAULT.roles.12345.on_leave.message", "bye"),
+        ]
+        await _post_pairs(client, page, pairs, route="/actions/settings/config/plugin/discord")
+    assert yaml.safe_load(path.read_text(encoding="utf-8")) == {
+        "DEFAULT": {"roles": {"12345": {
+            "on_add": {"message": "welcome"},
+            "on_leave": {"message": "bye"},
+        }}}}
+    _assert_valid(path, DISCORD_SCHEMA_PATH)
+
+
+@pytest.mark.asyncio
+async def test_removing_a_nested_roles_entry_deletes_exactly_that_key(scope_dir, node_data):  # noqa: F811
+    path = scope_dir / "plugins" / "discord.yaml"
+    path.write_text(DISCORD_ROLES_YAML, encoding="utf-8")
+    app = _app(scope_dir)
+    async with asgi_client(app) as client:
+        await _login(client, "staff")
+        page = (await client.get("/settings/plugin/discord")).text
+        pairs = _plugin_pairs_without(_posted_pairs(page),
+                                      "f.DEFAULT.roles.12345.on_add.")
+        await _post_pairs(client, page, pairs, route="/actions/settings/config/plugin/discord")
+    assert yaml.safe_load(path.read_text(encoding="utf-8")) == {
+        "DEFAULT": {"roles": {"12345": {}}}}
+    _assert_valid(path, DISCORD_SCHEMA_PATH)
+
+
+@pytest.mark.asyncio
+async def test_adding_and_removing_an_outer_roles_entry(scope_dir, node_data):  # noqa: F811
+    path = scope_dir / "plugins" / "discord.yaml"
+    path.write_text(DISCORD_ROLES_YAML, encoding="utf-8")
+    app = _app(scope_dir)
+    async with asgi_client(app) as client:
+        await _login(client, "staff")
+        page = (await client.get("/settings/plugin/discord")).text
+        pairs = _posted_pairs(page) + [
+            ("f.DEFAULT.roles.__key", "22222"),
+            ("f.DEFAULT.roles.22222.__entries", ""),
+            ("f.DEFAULT.roles.22222.__key", "on_remove"),
+            ("f.DEFAULT.roles.22222.on_remove.message", "bye"),
+        ]
+        await _post_pairs(client, page, pairs, route="/actions/settings/config/plugin/discord")
+        assert yaml.safe_load(path.read_text(encoding="utf-8")) == {
+            "DEFAULT": {"roles": {
+                "12345": {"on_add": {"message": "welcome"}},
+                "22222": {"on_remove": {"message": "bye"}},
+            }}}
+        _assert_valid(path, DISCORD_SCHEMA_PATH)
+
+        page = (await client.get("/settings/plugin/discord")).text
+        pairs = _plugin_pairs_without(_posted_pairs(page), "f.DEFAULT.roles.12345.")
+        await _post_pairs(client, page, pairs, route="/actions/settings/config/plugin/discord")
+    assert yaml.safe_load(path.read_text(encoding="utf-8")) == {
+        "DEFAULT": {"roles": {"22222": {"on_remove": {"message": "bye"}}}}}
+    _assert_valid(path, DISCORD_SCHEMA_PATH)
+
+
+@pytest.mark.asyncio
+async def test_srs_atc_frequencies_renders_the_nested_or_list_control(scope_dir, node_data):  # noqa: F811
+    (scope_dir / "plugins" / "srs.yaml").write_text(SRS_FREQS_YAML, encoding="utf-8")
+    app = _app(scope_dir)
+    async with asgi_client(app) as client:
+        await _login(client, "staff")
+        page = (await client.get("/settings/plugin/srs")).text
+    pairs = _posted_pairs(page)
+    assert ("f.DEFAULT.atc_frequencies.blue.Airbase", "30000FM") in pairs
+    assert ("f.DEFAULT.atc_frequencies.blue.Airbase.__form", "list") in pairs
+    assert 'data-cfg-orlist="DEFAULT.atc_frequencies.blue.Airbase"' in page
+    assert 'data-cfg-regex="DEFAULT.atc_frequencies.blue"' in page
+    assert 'data-cfg-regex="DEFAULT.atc_frequencies"' in page
+
+
+@pytest.mark.asyncio
+async def test_an_unchanged_save_of_srs_atc_frequencies_is_byte_identical(scope_dir, node_data):  # noqa: F811
+    path = scope_dir / "plugins" / "srs.yaml"
+    path.write_text(SRS_FREQS_YAML, encoding="utf-8")
+    app = _app(scope_dir)
+    async with asgi_client(app) as client:
+        await _login(client, "staff")
+        page = (await client.get("/settings/plugin/srs")).text
+        await _post_pairs(client, page, _posted_pairs(page),
+                          route="/actions/settings/config/plugin/srs")
+        landed = (await client.get("/settings/plugin/srs")).text
+    assert path.read_text(encoding="utf-8") == SRS_FREQS_YAML
+    assert _banner(landed) == settings_page.SAVED_NO_CHANGE
+    _assert_valid(path, SRS_SCHEMA_PATH)
+
+
+@pytest.mark.asyncio
+async def test_editing_a_nested_srs_frequency_writes_it(scope_dir, node_data):  # noqa: F811
+    path = scope_dir / "plugins" / "srs.yaml"
+    path.write_text(SRS_FREQS_YAML, encoding="utf-8")
+    app = _app(scope_dir)
+    async with asgi_client(app) as client:
+        await _login(client, "staff")
+        page = (await client.get("/settings/plugin/srs")).text
+        target = "f.DEFAULT.atc_frequencies.blue.Airbase"
+        pairs = [(name, value) for name, value in _posted_pairs(page) if name != target]
+        pairs.append((target, "30000AM"))
+        await _post_pairs(client, page, pairs, route="/actions/settings/config/plugin/srs")
+    assert yaml.safe_load(path.read_text(encoding="utf-8")) == {
+        "DEFAULT": {"atc_frequencies": {"blue": {"Airbase": ["30000AM"]}}}}
+    _assert_valid(path, SRS_SCHEMA_PATH)
+
+
+@pytest.mark.asyncio
+async def test_adding_and_removing_a_nested_srs_frequency_entry(scope_dir, node_data):  # noqa: F811
+    path = scope_dir / "plugins" / "srs.yaml"
+    path.write_text(SRS_FREQS_YAML, encoding="utf-8")
+    app = _app(scope_dir)
+    async with asgi_client(app) as client:
+        await _login(client, "staff")
+        page = (await client.get("/settings/plugin/srs")).text
+        pairs = _posted_pairs(page) + [
+            ("f.DEFAULT.atc_frequencies.blue.__key", "Carrier"),
+            ("f.DEFAULT.atc_frequencies.blue.Carrier.__form", "list"),
+            ("f.DEFAULT.atc_frequencies.blue.Carrier", "251000AM"),
+        ]
+        await _post_pairs(client, page, pairs, route="/actions/settings/config/plugin/srs")
+        assert yaml.safe_load(path.read_text(encoding="utf-8")) == {
+            "DEFAULT": {"atc_frequencies": {"blue": {
+                "Airbase": ["30000FM"],
+                "Carrier": ["251000AM"],
+            }}}}
+        _assert_valid(path, SRS_SCHEMA_PATH)
+
+        page = (await client.get("/settings/plugin/srs")).text
+        pairs = _plugin_pairs_without(_posted_pairs(page),
+                                      "f.DEFAULT.atc_frequencies.blue.Airbase")
+        await _post_pairs(client, page, pairs, route="/actions/settings/config/plugin/srs")
+    assert yaml.safe_load(path.read_text(encoding="utf-8")) == {
+        "DEFAULT": {"atc_frequencies": {"blue": {"Carrier": ["251000AM"]}}}}
+    _assert_valid(path, SRS_SCHEMA_PATH)
+
+
+def test_mizedit_terrains_section_entry_carries_its_nested_settings_choice():
+    """Schema-level check for the fixed-alternative container's nested content (mizedit terrains)."""
+    from services.webservice import scopes
+    schema, _node_partial, instance_partial = scopes.extension_schema_parts("MizEdit")
+    fields = scopes._frame_fields(schema, instance_partial)
+    tree = configgen.Field(key="", kind=configgen.KIND_MAP, path=(), children=tuple(fields),
+                           kind_label=configgen.KIND_LABELS[configgen.KIND_MAP])
+    terrains = next(field for field in configgen.flatten(tree)
+                    if field.kind == configgen.KIND_REGEX and field.alternatives)
+    document = {"DEFAULT": {"terrains": {"Caucasus": {"settings": ["Winter"]}}}}
+    entries = configgen.custom_entries(
+        terrains, configgen.regex_value(tree, terrains, document), document=document)
+    assert [entry["key"] for entry in entries] == ["Caucasus"]
+    concrete = entries[0]["element"]
+    settings = next(child for child in concrete.children if child.key == "settings")
+    assert settings.kind == configgen.KIND_CHOICE
+    assert "DEFAULT.terrains.Caucasus.settings" in entries[0]["maps"]["choices"]
+
+
+FIXED_NESTED_SCHEMA = """\
+type: map
+nullable: false
+mapping:
+  DEFAULT:
+    type: map
+    nullable: false
+    mapping:
+      terrains:
+        type: map
+        nullable: false
+        mapping:
+          regex;(Caucasus|Syria):
+            type: map
+            nullable: false
+            mapping:
+              settings:
+                type: map
+                nullable: false
+                mapping:
+                  mode: {type: str, nullable: false}
+"""
+
+FIXED_NESTED_FIXTURE = "DEFAULT:\n  terrains:\n    Caucasus:\n      settings:\n        mode: winter\n"
+
+
+@pytest.mark.asyncio
+async def test_a_fixed_alternative_section_renders_its_nested_content(patched):
+    config_dir = patched(FIXED_NESTED_FIXTURE, FIXED_NESTED_SCHEMA)
+    app = _app(config_dir)
+    async with asgi_client(app) as client:
+        await _login(client, "staff")
+        page = (await client.get(settings_page.SETTINGS_MAIN_PATH)).text
+        assert 'data-cfg-regex="DEFAULT.terrains" data-cfg-sections' in page
+        assert 'name="f.DEFAULT.terrains.Caucasus.settings.mode" value="winter"' in page
+        await _open_and_post(client, page)
+    assert (config_dir / "main.yaml").read_text(encoding="utf-8") == FIXED_NESTED_FIXTURE

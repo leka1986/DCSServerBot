@@ -106,7 +106,8 @@ __all__ = [
     "partial_label",
     "ONE_OF_FUNC", "entry_blocks", "entry_block",
     "value_at", "collect_current", "apply_form", "read_document", "find_field",
-    "flatten", "element_leaves", "form_leaves", "rows_for", "custom_entries", "regex_value",
+    "flatten", "element_leaves", "form_leaves", "entry_list_element", "rows_for", "custom_entries",
+    "regex_value",
     "relative_name", "scopes", "alternatives", "SECTION_LABEL", "section_state", "view_id",
     "BLOCK_KINDS", "grouped", "is_mandatory", "field_set", "field_shown", "hidden_options", "visibility",
     "encode_path", "decode_path", "REMOVED_COMPANION", "REMOVE_ACK_COMPANION",
@@ -910,6 +911,20 @@ def element_leaves(field: Field) -> list[Field]:
     return [leaf for leaf in flatten(field.element) if _subform_leaf(base, leaf)]
 
 
+def entry_list_element(field: Field) -> Field | None:
+    """The ``KIND_LIST`` element of *field* when an entry's value is a seq of scalars, else ``None``.
+
+    Such an entry is not rendered through :func:`element_leaves`: its element is a CONTAINER whose
+    one scalar child sits behind a nested ``*``, so neither is nameable as a row sub-field. The row
+    renders a row-list control bound to the entry's concrete path instead (:func:`custom_entries`
+    carries the values as ``items``).
+    """
+    element = field.element
+    if element is not None and element.kind == KIND_LIST:
+        return element
+    return None
+
+
 def form_leaves(field: Field) -> list[tuple]:
     """``[(leaf, relative name)]`` for a field whose SUB-form the page renders inline.
 
@@ -971,13 +986,114 @@ def rows_for(field: Field, value: Any) -> list[dict]:
     return out
 
 
-def custom_entries(field: Field, value: Any) -> list[dict]:
+#: The placeholder token a NEW row's controls carry until the operator types its key.
+KEY_PLACEHOLDER = "__KEY__"
+
+
+def key_placeholder(name: str) -> str:
+    """The placeholder token for a new entry one level below *name*.
+
+    The outermost placeholder is :data:`KEY_PLACEHOLDER`; a name that already carries one gets the
+    first unused numbered token (``__KEY__1__``, ``__KEY__2__`` …), so renaming an outer row never
+    rewrites a nested row's placeholder and vice versa.
+    """
+    tokens = set(str(name).split(".")) if name else set()
+    if KEY_PLACEHOLDER not in tokens:
+        return KEY_PLACEHOLDER
+    index = 1
+    while f"__KEY__{index}__" in tokens:
+        index += 1
+    return f"__KEY__{index}__"
+
+
+def _concrete_field(field: Field, prefix: tuple, concrete: tuple) -> Field:
+    """A copy of *field*'s subtree with every path starting at *prefix* rebased to *concrete*."""
+    def walk(node: Field) -> Field:
+        path = node.path
+        if len(path) >= len(prefix) and path[:len(prefix)] == prefix:
+            path = concrete + path[len(prefix):]
+        return replace(
+            node,
+            path=path,
+            children=tuple(walk(child) for child in node.children),
+            element=walk(node.element) if node.element is not None else None,
+            scalar=walk(node.scalar) if node.scalar is not None else None,
+        )
+    return walk(field)
+
+
+def _subtree_maps(root: Field, document: Any) -> dict:
+    """The render maps for a CONCRETE field subtree rooted at *root*.
+
+    Every field path below *root* is concrete, so the same helpers the page builders use read the
+    document directly: values, rows, nested custom entries, element leaves, choice options and
+    fixed-alternative section states are all keyed by the field's concrete name/view id.
+    """
+    flat = flatten(root)
+    values: dict[str, Any] = {}
+    for leaf in leaves(root):
+        if "*" in leaf.path[len(root.path):]:
+            continue
+        value = value_at(document, leaf.path) if document is not None else None
+        values[leaf.name] = (value or []) if leaf.kind == KIND_LIST else value
+    rows: dict[str, list] = {}
+    elements: dict[str, list] = {}
+    customs: dict[str, list] = {}
+    sections: dict[str, dict] = {}
+    choices: dict[str, list] = {}
+    for field in flat:
+        if "*" in field.path[len(root.path):]:
+            continue
+        if field.kind == KIND_SEQ:
+            rows[field.name] = rows_for(field, value_at(document, field.path)
+                                        if document is not None else None)
+            elements[field.name] = form_leaves(field)
+        elif field.kind == KIND_REGEX:
+            value = regex_value(root, field, document) if document is not None else None
+            customs[view_id(field)] = custom_entries(field, value, document=document)
+            elements[view_id(field)] = form_leaves(field)
+            if field.alternatives:
+                sections[view_id(field)] = section_state(field, customs[view_id(field)])
+        elif field.kind == KIND_CHOICE:
+            current = value_at(document, field.path) if document is not None else None
+            options = []
+            for option in field.children:
+                leaves_ = form_leaves(option)
+                matches = ((isinstance(current, list)
+                            and option.kind in (KIND_LIST, KIND_SEQ))
+                           or (isinstance(current, dict) and option.kind == KIND_MAP))
+                options.append({"key": option.key, "leaves": leaves_, "matches": matches,
+                                "values": {rel: value_at(document, leaf.path)
+                                           for leaf, rel in leaves_}})
+            choices[field.name] = options
+    return {"values": values, "rows": rows, "customs": customs, "elements": elements,
+            "choices": choices, "sections": sections}
+
+
+def template_entry(field: Field) -> dict:
+    """The render model for a regex field's NEW-row template: ``{element, maps}``.
+
+    The element is rebased onto the next unused placeholder token (``__KEY__`` at the top level,
+    a numbered one at depth), so it is inert data the browser clones rather than a posted field.
+    """
+    if field.element is None:
+        return {"element": None, "maps": None}
+    placeholder = key_placeholder(field.name)
+    concrete = _concrete_field(field.element, field.element.path, field.path + (placeholder,))
+    return {"element": concrete, "maps": _subtree_maps(concrete, None)}
+
+
+def custom_entries(field: Field, value: Any, *, document: Any = None) -> list[dict]:
     """The free-text entries a regex field renders: ``[{key, enc_key, values: {relative name: value}}]``.
 
     ``key`` is the operator's own key, printed verbatim (its input's value). ``enc_key`` is the SAME key
     with its path-token escapes applied (:func:`encode_token`) — the form a field NAME must use, so a
     key containing ``.``/``%`` does not split into two tokens on save. The template names every control
     of this entry from ``enc_key`` while showing ``key``.
+
+    With *document*, each entry also carries its CONCRETE element subtree (``element``) and the render
+    maps for it (``maps``), so nested containers inside the entry render recursively rather than
+    collapsing to the flat ``element_leaves`` list.
     """
     if not isinstance(value, dict):
         return []
@@ -985,10 +1101,21 @@ def custom_entries(field: Field, value: Any) -> list[dict]:
     for key, row in value.items():
         values = {relative_name(leaf, field): _row_value(row, relative_name(leaf, field))
                   for leaf in element_leaves(field)}
+        items = list(row) if entry_list_element(field) is not None \
+            and isinstance(row, (list, CommentedSeq)) else []
         # WHICH block this entry carries, for a container whose element is an ``any_of`` (empty
         # otherwise) — the row opens on the block the FILE uses, never on a guess.
-        out.append({"key": key, "enc_key": encode_token(key), "values": values,
-                    "block": entry_block(field, values)})
+        entry = {"key": key, "enc_key": encode_token(key), "values": values,
+                 "items": items, "block": entry_block(field, values)}
+        element = field.element
+        if element is not None and document is not None:
+            concrete = _concrete_field(element, element.path, field.path + (key,))
+            entry["element"] = concrete
+            entry["maps"] = _subtree_maps(concrete, document)
+        else:
+            entry["element"] = None
+            entry["maps"] = None
+        out.append(entry)
     return out
 
 
@@ -1629,7 +1756,8 @@ def _path_template_matches(template: tuple, tokens: tuple) -> bool:
                for expected, token in zip(template, tokens))
 
 
-def _custom_entry_context(tree: Field, stated: dict[str, list[str]]) -> list[tuple]:
+def _custom_entry_context(tree: Field, stated: dict[str, list[str]],
+                          document: Any = None) -> list[tuple]:
     """Per regex container a save touches, what the form said about its entries.
 
     Returns ``(field, rendered, surviving, new_keys, covered, base)`` per container that posted its
@@ -1664,8 +1792,15 @@ def _custom_entry_context(tree: Field, stated: dict[str, list[str]]) -> list[tup
         if not raw or raw[-1] != ENTRIES_COMPANION:
             continue
         base = _decode_tokens(raw[:-1])
+        # A CONCRETE path names the container literally; a template path's ``*`` also matches any
+        # concrete token, so an exact match WINS — otherwise the DEFAULT container and the
+        # node/instance override container would both be candidates and a new entry would look like a
+        # shared-key post the schema refuses.
         containers = [f for f in flatten(tree)
-                      if f.kind == KIND_REGEX and _path_template_matches(f.path, base)]
+                      if f.kind == KIND_REGEX and f.path == base]
+        if not containers:
+            containers = [f for f in flatten(tree)
+                          if f.kind == KIND_REGEX and _path_template_matches(f.path, base)]
         if not containers:
             raise UnknownFieldError(name)
         covered = frozenset(encode_token(key) for key in _literal_sibling_keys(tree, containers[0]))
@@ -1675,13 +1810,28 @@ def _custom_entry_context(tree: Field, stated: dict[str, list[str]]) -> list[tup
         # of one container onto the first of the next).
         rendered = [token for token in "\n".join(str(v) for v in values).split("\n") if token != ""]
         surviving = set()
-        for other in stated:
+        for other, other_values in stated.items():
             oraw = tuple(other.split("."))
             if len(oraw) == len(base_raw) + 2 and oraw[:-2] == base_raw \
                     and oraw[-1] == KEY_COMPANION:
-                surviving.add(oraw[-2])
+                # Only an ECHO carries its own key as the value. A nested container's new-key
+                # control shares this name while the parent entry is new, and its value is the
+                # child key — never the parent entry's key.
+                echoed = decode_token(oraw[-2])
+                if any(str(value).strip() == echoed.strip() for value in other_values):
+                    surviving.add(oraw[-2])
         key_control = ".".join(base_raw + (KEY_COMPANION,))
         new_keys = [str(v).strip() for v in stated.get(key_control, []) if str(v).strip()]
+        # A nested container's new-key control shares its name with the PARENT entry's readonly key
+        # echo (`f.<parent key>.__key`). The echo comes first and equals the parent key token; when
+        # the parent entry already exists in the document, drop that one echoed value and keep any
+        # operator-typed new key that follows it.
+        nested = any(other.kind == KIND_REGEX and other.element is not None
+                     and _path_template_matches(other.element.path, base)
+                     for other in flatten(tree))
+        if nested and document is not None and new_keys and new_keys[0] == base[-1] \
+                and isinstance(value_at(document, base), dict):
+            new_keys = new_keys[1:]
         shared = len(containers) > 1
         if shared:
             # EVERY new key must belong to some sibling, or the post names a section the schema does
@@ -1861,7 +2011,7 @@ def apply_form(document: Any, form, tree: Field) -> None:
     """
     stated = _stated(form)
     _validate_seq_rows(tree, stated)
-    entry_context = _custom_entry_context(tree, stated)
+    entry_context = _custom_entry_context(tree, stated, document)
     _refuse_custom_entry_collisions(entry_context)
     _delete_removed_custom_entries(document, entry_context)
     for name, values in stated.items():

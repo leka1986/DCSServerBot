@@ -122,6 +122,58 @@
 {% endmacro %}
 
 
+{#-  A ROW-LIST CONTROL bound to a concrete field path: one text input per value (all sharing
+     `f.<name>`), a remove button per row, `+ Add` and the empty-row template `configgen.js` clones.
+     Shared by the ordinary form, a `KIND_LIST` field and a regex entry whose value is a seq of
+     scalars, so every list control has the same markup and the same script behaviour.  -#}
+{% macro list_control(name, items) %}
+  <div data-cfg-list="{{ name }}">
+    {% for item in (items or []) %}
+    <div class="cfg-row" data-cfg-row>
+      <input type="text" name="f.{{ name }}" value="{{ item }}" class="cfg-input">
+      <button type="button" class="cfg-x" data-cfg-remove aria-label="{% trans %}Remove{% endtrans %}">✕</button>
+    </div>
+    {% endfor %}
+    <template data-cfg-template>
+      <div class="cfg-row" data-cfg-row>
+        <input type="text" name="f.{{ name }}" value="" class="cfg-input">
+        <button type="button" class="cfg-x" data-cfg-remove aria-label="{% trans %}Remove{% endtrans %}">✕</button>
+      </div>
+    </template>
+    <button type="button" class="cfg-add" data-cfg-add>{% trans %}+ Add{% endtrans %}</button>
+  </div>
+{% endmacro %}
+
+
+{% macro entry_element(elem, maps, depth=1, hidden=frozenset(), picks={}, removable=frozenset()) %}
+{% if elem.kind == 'map' %}
+  {% for child in elem.children %}
+    {% if child.kind == 'map' %}
+      {{ entry_element(child, maps, depth, hidden, picks, removable) }}
+    {% elif child.kind == 'list' %}
+      {{ list_control(child.name, maps['values'].get(child.name)) }}
+    {% elif child.kind == 'or_list' %}
+      {{ or_list_control(child, maps['values'].get(child.name)) }}
+    {% elif child.kind in ('regex', 'seq', 'choice', 'or_map') %}
+      {{ render_field(child, maps['values'], maps['rows'], maps['customs'], maps['elements'], maps['choices'], depth + 1, maps['sections'], hidden, picks, removable) }}
+    {% else %}
+      <label class="cfg-sub">
+        <span class="cfg-subkey mono">{{ child.key }}</span>
+        {{ control(child, 'f.' ~ child.name, maps['values'].get(child.name)) }}
+      </label>
+    {% endif %}
+  {% endfor %}
+{% elif elem.kind == 'list' %}
+  {{ list_control(elem.name, maps['values'].get(elem.name)) }}
+{% elif elem.kind == 'or_list' %}
+  {{ or_list_control(elem, maps['values'].get(elem.name)) }}
+{% elif elem.kind in ('regex', 'seq', 'choice', 'or_map') %}
+  {{ render_field(elem, maps['values'], maps['rows'], maps['customs'], maps['elements'], maps['choices'], depth + 1, maps['sections'], hidden, picks, removable) }}
+{% else %}
+  {{ control(elem, 'f.' ~ elem.name, maps['values'].get(elem.name)) }}
+{% endif %}
+{% endmacro %}
+
 {#-  THE BLOCK PICKER OF ONE ENTRY — the blocks a ``func: any_of`` container allows, each labelled with
      the schema's own sentence for it. It sits ON the row (which block this entry carries) and on the
      ``+ Add entry`` bar (which block the NEW entry is created as), which is the whole point: the choice
@@ -241,21 +293,7 @@
       </div>
       <div class="cfg-control">
         {% if f.kind == 'list' %}
-          <div data-cfg-list="{{ name }}">
-            {% for item in (value or []) %}
-            <div class="cfg-row" data-cfg-row>
-              <input type="text" name="f.{{ name }}" value="{{ item }}" class="cfg-input">
-              <button type="button" class="cfg-x" data-cfg-remove aria-label="{% trans %}Remove{% endtrans %}">✕</button>
-            </div>
-            {% endfor %}
-            <template data-cfg-template>
-              <div class="cfg-row" data-cfg-row>
-                <input type="text" name="f.{{ name }}" value="" class="cfg-input">
-                <button type="button" class="cfg-x" data-cfg-remove aria-label="{% trans %}Remove{% endtrans %}">✕</button>
-              </div>
-            </template>
-            <button type="button" class="cfg-add" data-cfg-add>{% trans %}+ Add{% endtrans %}</button>
-          </div>
+          {{ list_control(name, value) }}
         {% elif f.kind == 'seq' %}
           <div data-cfg-seq="{{ name }}">
             <input type="hidden" name="f.{{ name }}.__n" value="{{ (rows.get(name, []) | length) }}" data-cfg-count>
@@ -290,6 +328,7 @@
               the regex container's own (the ``__entries``/``__key`` companions), so add/remove are
               exact and everything else in the file is untouched. -#}
           <div class="cfg-hint">{% trans %}The schema names the sections this block may carry. Add the one this file should use.{% endtrans %}</div>
+          {% set keytoken = cfg_key_placeholder(name) %}
           <div data-cfg-regex="{{ name }}" data-cfg-sections>
             <input type="hidden" name="{{ fbase }}.__entries" value="{{ customs.get(vid, []) | map(attribute='enc_key') | join('\n') }}">
             {% for entry in customs.get(vid, []) %}
@@ -301,10 +340,17 @@
               </legend>
               <input type="hidden" name="{{ fbase }}.{{ entry.enc_key }}.__key" value="{{ entry.key }}">
               <div class="cfg-body">
+                {% if entry['element'] %}
+                {{ entry_element(entry['element'], entry['maps'], depth, hidden, picks, removable) }}
+                {% elif f.element and f.element.kind == 'list' %}
+                {% set entry_path = (name ~ '.' ~ entry.enc_key) if name else entry.enc_key %}
+                {{ list_control(entry_path, entry['items']) }}
+                {% else %}
                 {% for leaf, rel in elements.get(vid, []) %}
                 <label class="cfg-sub"><span class="cfg-subkey mono">{{ leaf.key }}</span>
                   {{ control(leaf, fbase ~ '.' ~ entry.enc_key ~ '.' ~ rel, entry['values'].get(rel)) }}</label>
                 {% endfor %}
+                {% endif %}
               </div>
             </fieldset>
             {% endfor %}
@@ -315,12 +361,20 @@
                   <span class="cfg-kind">{{ _(f.kind_label) }}</span>
                   <button type="button" class="cfg-x" data-cfg-remove aria-label="{% trans %}Remove{% endtrans %}">✕</button>
                 </legend>
-                <input type="hidden" name="{{ fbase }}.__key" value="" data-cfg-regexkey data-cfg-sectionkey>
+                <input type="hidden" name="{{ fbase }}.__key" value="" data-cfg-regexkey data-cfg-sectionkey data-cfg-keytoken="{{ keytoken }}">
                 <div class="cfg-body">
+                  {% set tv = cfg_template_entry(f) %}
+                  {% if tv['element'] %}
+                  {{ entry_element(tv['element'], tv['maps'], depth, hidden, picks, removable) }}
+                  {% elif f.element and f.element.kind == 'list' %}
+                  {% set new_path = (name ~ '.' ~ keytoken) if name else keytoken %}
+                  {{ list_control(new_path, []) }}
+                  {% else %}
                   {% for leaf, rel in elements.get(vid, []) %}
                   <label class="cfg-sub"><span class="cfg-subkey mono">{{ leaf.key }}</span>
-                    {{ control(leaf, fbase ~ '.__KEY__.' ~ rel, none) }}</label>
+                    {{ control(leaf, fbase ~ '.' ~ keytoken ~ '.' ~ rel, none) }}</label>
                   {% endfor %}
+                  {% endif %}
                 </div>
               </fieldset>
             </template>
@@ -338,6 +392,7 @@
           </div>
         {% elif f.kind == 'regex' %}
           {% set blocks = cfg_blocks(f) %}
+          {% set keytoken = cfg_key_placeholder(name) %}
           <div class="cfg-hint">{% if blocks %}{% trans %}The schema allows more than one block here — pick the one this entry carries.{% endtrans %}{% else %}{% trans %}A key the schema describes with a regex is not known ahead of time. Add an entry with its own key.{% endtrans %}{% endif %}</div>
           <div data-cfg-regex="{{ name }}">
             {#- The entries this container RENDERED, so the save can tell a REMOVED entry (rendered,
@@ -365,6 +420,11 @@
                 {% endfor %}
               </fieldset>
               {% endfor %}
+              {% elif entry['element'] %}
+              {{ entry_element(entry['element'], entry['maps'], depth, hidden, picks, removable) }}
+              {% elif f.element and f.element.kind == 'list' %}
+              {% set entry_path = (name ~ '.' ~ entry.enc_key) if name else entry.enc_key %}
+              {{ list_control(entry_path, entry['items']) }}
               {% else %}
               {% for leaf, rel in elements.get(vid, []) %}
               <label class="cfg-sub">
@@ -380,7 +440,7 @@
               <div class="cfg-rowbox" data-cfg-row>
                 <label class="cfg-sub">
                   <span class="cfg-subkey mono">{% trans %}key{% endtrans %}</span>
-                  <input type="text" name="{{ fbase }}.__key" value="" class="cfg-input mono" data-cfg-regexkey>
+                  <input type="text" name="{{ fbase }}.__key" value="" class="cfg-input mono" data-cfg-regexkey data-cfg-keytoken="{{ keytoken }}">
                   {{ entry_pick(blocks, "", name) }}
                 </label>
                 {% if blocks %}
@@ -389,18 +449,26 @@
                   {% for leaf, rel in block.leaves %}
                   <label class="cfg-sub">
                     <span class="cfg-subkey mono">{{ leaf.key }}</span>
-                    {{ control(leaf, fbase ~ '.__KEY__.' ~ rel, none) }}
+                    {{ control(leaf, fbase ~ '.' ~ keytoken ~ '.' ~ rel, none) }}
                   </label>
                   {% endfor %}
                 </fieldset>
                 {% endfor %}
                 {% else %}
+                {% set tv = cfg_template_entry(f) %}
+                {% if tv['element'] %}
+                {{ entry_element(tv['element'], tv['maps'], depth, hidden, picks, removable) }}
+                {% elif f.element and f.element.kind == 'list' %}
+                {% set new_path = (name ~ '.' ~ keytoken) if name else keytoken %}
+                {{ list_control(new_path, []) }}
+                {% else %}
                 {% for leaf, rel in elements.get(vid, []) %}
                 <label class="cfg-sub">
                   <span class="cfg-subkey mono">{{ leaf.key }}</span>
-                  {{ control(leaf, fbase ~ '.__KEY__.' ~ rel, none) }}
+                  {{ control(leaf, fbase ~ '.' ~ keytoken ~ '.' ~ rel, none) }}
                 </label>
                 {% endfor %}
+                {% endif %}
                 {% endif %}
                 <button type="button" class="cfg-x" data-cfg-remove aria-label="{% trans %}Remove{% endtrans %}">✕</button>
               </div>

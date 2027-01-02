@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: DCSServerBot schema descriptions \n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2027-01-02 00:52+0100\n"
+"POT-Creation-Date: 2027-01-02 13:28+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: cn\n"
@@ -15,7 +15,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"Generated-By: Babel 2.17.0\n"
+"Generated-By: Babel 2.18.0\n"
 
 #. punishment_schema:schema;element_schema.exemptions.discord.[0]
 #: plugins/punishment/schemas/punishment_schema.yaml:257
@@ -168,7 +168,7 @@ msgid "Additional map layer providers (Olympus 2.0)."
 msgstr "附加的地图图层提供商（Olympus 2.0）。"
 
 #. anticheat_schema:schema;element_schema.alerts
-#: plugins/anticheat/schemas/anticheat_schema.yaml:69
+#: plugins/anticheat/schemas/anticheat_schema.yaml:75
 msgid "Admin alert delivery for critical findings. Evidence and review flags are written either way."
 msgstr "严重发现的管理员告警投递方式。无论此项如何，证据和审查标记都会写入。"
 
@@ -395,7 +395,7 @@ msgid "Ambient air temperature in degrees Celsius."
 msgstr "环境气温，单位为摄氏度。"
 
 #. anticheat_schema:schema;element_schema.detectors.unlimited_weapons
-#: plugins/anticheat/schemas/anticheat_schema.yaml:407
+#: plugins/anticheat/schemas/anticheat_schema.yaml:413
 msgid "Ammo counts that rise in the air and shot events beyond the carried loadout."
 msgstr "在空中上升的弹药计数，以及超出所携带挂载的射击事件。"
 
@@ -1654,7 +1654,7 @@ msgid "DNS-rebinding allow-lists of the MCP transport."
 msgstr "MCP 传输的 DNS 重绑定白名单。"
 
 #. anticheat_schema:schema;element_schema.detectors.immortal.min_damage
-#: plugins/anticheat/schemas/anticheat_schema.yaml:471
+#: plugins/anticheat/schemas/anticheat_schema.yaml:477
 msgid ""
 "Damage fraction, 1 - life / life0, a hit has to raise by at least this much to count as real "
 "damage; a smaller rise counts as doing nothing."
@@ -1879,7 +1879,7 @@ msgid "Desanitize MissionScripting.lua after each update."
 msgstr "每次更新后取消 MissionScripting.lua 的限制。"
 
 #. anticheat_schema:schema;element_schema.detectors.envelope.dive_descent_ms
-#: plugins/anticheat/schemas/anticheat_schema.yaml:250
+#: plugins/anticheat/schemas/anticheat_schema.yaml:256
 msgid ""
 "Descending faster than this vertical speed in m/s exempts a sample from the airspeed rule; a dive"
 " is gravity, not airframe or engine. A sample above gross_speed_factor counts regardless. 0 "
@@ -2118,14 +2118,14 @@ msgid "Discord channel for the usage alarm (default admin)."
 msgstr "使用率警报的 Discord 频道（默认为管理）。"
 
 #. anticheat_schema:schema;element_schema.channel
-#: plugins/anticheat/schemas/anticheat_schema.yaml:42
+#: plugins/anticheat/schemas/anticheat_schema.yaml:48
 msgid ""
 "Discord channel id for anti-cheat alerts and takeoff screenshots; absent = the server's admin "
 "channel."
 msgstr "用于反作弊告警和起飞截图的 Discord 频道 ID；缺省 = 服务器的管理员频道。"
 
 #. anticheat_schema:schema;element_schema.screenshots.channel
-#: plugins/anticheat/schemas/anticheat_schema.yaml:103
+#: plugins/anticheat/schemas/anticheat_schema.yaml:109
 msgid ""
 "Discord channel id for takeoff screenshot alerts only; absent = the top-level channel, then the "
 "server's admin channel. Detector screenshot alerts stay on the top-level channel."
@@ -2494,7 +2494,7 @@ msgid "Display name of the badge."
 msgstr "徽章的显示名称。"
 
 #. anticheat_schema:schema;element_schema.detectors.gun_range.max_range_m
-#: plugins/anticheat/schemas/anticheat_schema.yaml:332
+#: plugins/anticheat/schemas/anticheat_schema.yaml:338
 msgid "Distance beyond which a gun hit is reported as a finding."
 msgstr "超过此距离的机炮命中会报告为发现。"
 
@@ -2829,20 +2829,20 @@ msgstr "应禁用的错误检测项。"
 #. anticheat_schema:schema;element_schema.detectors.hit_without_shot.enabled
 #. anticheat_schema:schema;element_schema.detectors.immortal.enabled
 #. anticheat_schema:schema;element_schema.detectors.unlimited_weapons.enabled
-#: plugins/anticheat/schemas/anticheat_schema.yaml:120
-#: plugins/anticheat/schemas/anticheat_schema.yaml:161
-#: plugins/anticheat/schemas/anticheat_schema.yaml:196
-#: plugins/anticheat/schemas/anticheat_schema.yaml:267
-#: plugins/anticheat/schemas/anticheat_schema.yaml:308
-#: plugins/anticheat/schemas/anticheat_schema.yaml:343
-#: plugins/anticheat/schemas/anticheat_schema.yaml:412
-#: plugins/anticheat/schemas/anticheat_schema.yaml:447
-#: plugins/anticheat/schemas/anticheat_schema.yaml:500
+#: plugins/anticheat/schemas/anticheat_schema.yaml:126
+#: plugins/anticheat/schemas/anticheat_schema.yaml:167
+#: plugins/anticheat/schemas/anticheat_schema.yaml:202
+#: plugins/anticheat/schemas/anticheat_schema.yaml:273
+#: plugins/anticheat/schemas/anticheat_schema.yaml:314
+#: plugins/anticheat/schemas/anticheat_schema.yaml:349
+#: plugins/anticheat/schemas/anticheat_schema.yaml:418
+#: plugins/anticheat/schemas/anticheat_schema.yaml:453
+#: plugins/anticheat/schemas/anticheat_schema.yaml:506
 msgid "Evaluate this detector; false produces no evidence row, flag or alert."
 msgstr "是否评估此检测器；设为 false 时不产生证据记录、标记或告警。"
 
 #. anticheat_schema:schema;element_schema.detectors.injected_spawn.enabled
-#: plugins/anticheat/schemas/anticheat_schema.yaml:378
+#: plugins/anticheat/schemas/anticheat_schema.yaml:384
 msgid "Evaluate this detector; false produces no incident row or alert."
 msgstr "是否评估此检测器；设为 false 时不产生事件记录或告警。"
 
@@ -2942,7 +2942,7 @@ msgid "Fallback destination match distance in meters."
 msgstr "备选目的地匹配距离（米）。"
 
 #. anticheat_schema:schema;element_schema.detectors.envelope.g_limit_default
-#: plugins/anticheat/schemas/anticheat_schema.yaml:220
+#: plugins/anticheat/schemas/anticheat_schema.yaml:226
 msgid "Fallback load factor limit in g when the DCS descriptor reports no NyMax for the aircraft type."
 msgstr "当 DCS 描述符未报告该机型的 NyMax 时使用的回退过载上限（单位为 g）。"
 
@@ -2957,7 +2957,7 @@ msgid "Fallback points for kills matching no other rule."
 msgstr "不匹配任何其他规则的击杀所给的默认积分。"
 
 #. anticheat_schema:schema;element_schema.detectors.envelope.max_speed_ms
-#: plugins/anticheat/schemas/anticheat_schema.yaml:238
+#: plugins/anticheat/schemas/anticheat_schema.yaml:244
 msgid ""
 "Fallback true airspeed limit in m/s when the airframe reports no speedMax; sustained readings "
 "above it are a finding. 0 disables this fallback, an airframe limit still applies."
@@ -3174,12 +3174,12 @@ msgid "Free-space warnings for the DCS and system drives."
 msgstr "DCS 和系统磁盘的可用空间警告。"
 
 #. anticheat_schema:schema;element_schema.detectors.fuel
-#: plugins/anticheat/schemas/anticheat_schema.yaml:115
+#: plugins/anticheat/schemas/anticheat_schema.yaml:121
 msgid "Fuel rising in the air without a legal cause."
 msgstr "在空中无合法原因而增加的燃油。"
 
 #. anticheat_schema:schema;element_schema.detectors.fuel_flatline
-#: plugins/anticheat/schemas/anticheat_schema.yaml:156
+#: plugins/anticheat/schemas/anticheat_schema.yaml:162
 msgid "Fuel that never moves while the aircraft is flying."
 msgstr "飞机飞行时始终不变的燃油。"
 
@@ -3330,7 +3330,7 @@ msgid "Grow a process only above this load per assigned core."
 msgstr "仅在每分配核心负载高于此值时扩展进程。"
 
 #. anticheat_schema:schema;element_schema.detectors.gun_range
-#: plugins/anticheat/schemas/anticheat_schema.yaml:303
+#: plugins/anticheat/schemas/anticheat_schema.yaml:309
 msgid "Gun hits beyond the configured maximum range."
 msgstr "超出所配置最大距离的机炮命中。"
 
@@ -3410,12 +3410,12 @@ msgid "Highest zoom level this map layer is shown at."
 msgstr "显示此地图图层的最高缩放级别。"
 
 #. anticheat_schema:schema;element_schema.detectors.immortal
-#: plugins/anticheat/schemas/anticheat_schema.yaml:442
+#: plugins/anticheat/schemas/anticheat_schema.yaml:448
 msgid "Hits on a player aircraft that do not reduce its damage meter."
 msgstr "对玩家飞机的命中，且未降低其伤害计量值。"
 
 #. anticheat_schema:schema;element_schema.detectors.immortal.min_hits
-#: plugins/anticheat/schemas/anticheat_schema.yaml:477
+#: plugins/anticheat/schemas/anticheat_schema.yaml:483
 msgid ""
 "Hits that each raised the damage meter by less than min_damage inside window_s that raise a "
 "statistical finding."
@@ -3482,6 +3482,16 @@ msgid ""
 "the last message somebody wrote in the thread, or from the moment the ticket was opened when "
 "nobody has written in it."
 msgstr "工单在自动关闭前可以保持无动静的天数。沉默时间从帖子中最后一条有人写入的消息起算；若无人写入，则从工单创建时起算。"
+
+#. anticheat_schema:schema;element_schema.retention_days
+#: plugins/anticheat/schemas/anticheat_schema.yaml:43
+msgid ""
+"How long stored anti-cheat screenshots, Tacview clips and closed sessions are kept, in days (0 "
+"keeps them forever). A daily cleanup deletes older rows and their files on the node; evidence of "
+"confirmed findings is moved to Screenshots/evidences and kept permanently."
+msgstr ""
+"已存储的反作弊截图、Tacview 录像和已关闭会话的保留天数（0 表示永久保留）。每日清理会删除节点上较早的记录及其文件；已确认发现的证据会移到 Screenshots/evidences "
+"并永久保留。"
 
 #. tickets_schema:schema;tickets_auto_close_schema.warn_days
 #: plugins/tickets/schemas/tickets_schema.yaml:152
@@ -3892,12 +3902,12 @@ msgid "Log the preset modifications applied to each mission."
 msgstr "记录应用到每个任务上的预设修改。"
 
 #. anticheat_schema:schema;element_schema.probe.shots
-#: plugins/anticheat/schemas/anticheat_schema.yaml:58
+#: plugins/anticheat/schemas/anticheat_schema.yaml:64
 msgid "Log the raw S_EVENT_SHOT payload at INFO."
 msgstr "以 INFO 级别记录原始 S_EVENT_SHOT 负载。"
 
 #. anticheat_schema:schema;element_schema.probe.timing
-#: plugins/anticheat/schemas/anticheat_schema.yaml:63
+#: plugins/anticheat/schemas/anticheat_schema.yaml:69
 msgid "Log tick and flush durations at INFO at most once per minute."
 msgstr "以 INFO 级别记录 tick 和刷新耗时，每分钟最多一次。"
 
@@ -4538,10 +4548,9 @@ msgid "Minimum number of database connections kept in the pool."
 msgstr "连接池中保持的最小数据库连接数。"
 
 #. anticheat_schema:schema;element_schema.alerts.cooldown_s
-#: plugins/anticheat/schemas/anticheat_schema.yaml:80
-#, fuzzy
+#: plugins/anticheat/schemas/anticheat_schema.yaml:86
 msgid "Minimum seconds between two alerts for the same player and detector."
-msgstr "两次扫描导出目录之间的分钟数。"
+msgstr "同一玩家和检测器两次告警之间的最小秒数。"
 
 #. anticheat_schema:schema;element_schema.detectors.allowed_weapons.cooldown_s
 #. anticheat_schema:schema;element_schema.detectors.displacement.cooldown_s
@@ -4552,18 +4561,17 @@ msgstr "两次扫描导出目录之间的分钟数。"
 #. anticheat_schema:schema;element_schema.detectors.hit_without_shot.cooldown_s
 #. anticheat_schema:schema;element_schema.detectors.immortal.cooldown_s
 #. anticheat_schema:schema;element_schema.detectors.unlimited_weapons.cooldown_s
-#: plugins/anticheat/schemas/anticheat_schema.yaml:138
-#: plugins/anticheat/schemas/anticheat_schema.yaml:179
-#: plugins/anticheat/schemas/anticheat_schema.yaml:214
-#: plugins/anticheat/schemas/anticheat_schema.yaml:285
-#: plugins/anticheat/schemas/anticheat_schema.yaml:326
-#: plugins/anticheat/schemas/anticheat_schema.yaml:361
-#: plugins/anticheat/schemas/anticheat_schema.yaml:430
-#: plugins/anticheat/schemas/anticheat_schema.yaml:465
-#: plugins/anticheat/schemas/anticheat_schema.yaml:518
-#, fuzzy
+#: plugins/anticheat/schemas/anticheat_schema.yaml:144
+#: plugins/anticheat/schemas/anticheat_schema.yaml:185
+#: plugins/anticheat/schemas/anticheat_schema.yaml:220
+#: plugins/anticheat/schemas/anticheat_schema.yaml:291
+#: plugins/anticheat/schemas/anticheat_schema.yaml:332
+#: plugins/anticheat/schemas/anticheat_schema.yaml:367
+#: plugins/anticheat/schemas/anticheat_schema.yaml:436
+#: plugins/anticheat/schemas/anticheat_schema.yaml:471
+#: plugins/anticheat/schemas/anticheat_schema.yaml:524
 msgid "Minimum seconds between two findings of this detector for one player."
-msgstr "两次扫描导出目录之间的分钟数。"
+msgstr "此检测器同一玩家的两次发现之间的最小秒数。"
 
 #. realweather_schema:schema;instance_realweather_schema.options.weather.dust.visibility-minimum
 #: extensions/realweather/schemas/realweather_schema.yaml:808
@@ -4649,7 +4657,7 @@ msgid "Miscellaneous options.lua settings to apply."
 msgstr "要应用的其他 options.lua 设置。"
 
 #. anticheat_schema:schema;element_schema.detectors.hit_without_shot
-#: plugins/anticheat/schemas/anticheat_schema.yaml:338
+#: plugins/anticheat/schemas/anticheat_schema.yaml:344
 msgid ""
 "Missile, rocket or bomb hits by a player who has no shot event at all in the session; any prior "
 "shot clears the hit regardless of weapon name, weapon id or age. Gun hits are excluded and "
@@ -4825,14 +4833,14 @@ msgid "Multiplier applied to credits earned on proper landings."
 msgstr "正确着陆所获积分适用的倍率。"
 
 #. anticheat_schema:schema;element_schema.detectors.envelope.speed_margin
-#: plugins/anticheat/schemas/anticheat_schema.yaml:244
+#: plugins/anticheat/schemas/anticheat_schema.yaml:250
 msgid ""
 "Multiplier applied to the DCS airframe speedMax limit before a speed reading counts as a finding;"
 " speedMax is the level-flight top speed."
 msgstr "在速度读数算作发现之前，施加于 DCS 机体 speedMax 上限的倍数；speedMax 是平飞最高速度。"
 
 #. anticheat_schema:schema;element_schema.detectors.envelope.g_margin
-#: plugins/anticheat/schemas/anticheat_schema.yaml:226
+#: plugins/anticheat/schemas/anticheat_schema.yaml:232
 msgid "Multiplier applied to the airframe limit before a turn rate counts as a finding."
 msgstr "在转弯速率算作发现之前，施加于机体上限的倍数。"
 
@@ -4842,7 +4850,7 @@ msgid "Multiplier applied to the generated wind speed."
 msgstr "应用于生成风速的倍率。"
 
 #. anticheat_schema:schema;element_schema.detectors.envelope.gross_speed_factor
-#: plugins/anticheat/schemas/anticheat_schema.yaml:256
+#: plugins/anticheat/schemas/anticheat_schema.yaml:262
 msgid ""
 "Multiplier on the airframe speed limit above which a sample counts regardless of vertical speed "
 "and a speed finding is critical immediately; 1.6x the airframe limit stands above any drag-"
@@ -4853,7 +4861,7 @@ msgstr ""
 "马赫的作弊。等于或低于该值时，发现为统计性，并在重复时升级。"
 
 #. anticheat_schema:schema;element_schema.detectors.displacement.margin
-#: plugins/anticheat/schemas/anticheat_schema.yaml:291
+#: plugins/anticheat/schemas/anticheat_schema.yaml:297
 msgid "Multiplier on the displacement a sample interval can plausibly cover."
 msgstr "对单次采样间隔可能覆盖的位移所乘的倍数。"
 
@@ -5498,7 +5506,7 @@ msgid "Path of a file or directory copied into the mission."
 msgstr "复制到任务中的文件或目录的路径。"
 
 #. anticheat_schema:schema;element_schema.detectors.allowed_weapons.data_file
-#: plugins/anticheat/schemas/anticheat_schema.yaml:541
+#: plugins/anticheat/schemas/anticheat_schema.yaml:547
 msgid ""
 "Path to an allowed-weapons JSON file used directly instead of generating one; empty generates the"
 " matrix from the DCS installation and the instance's mods (the shipped allowed_weapons.json is "
@@ -5619,7 +5627,7 @@ msgid "Penalty points that trigger this punishment."
 msgstr "触发此处罚的罚分。"
 
 #. anticheat_schema:schema;element_schema.detectors.allowed_weapons.exemptions
-#: plugins/anticheat/schemas/anticheat_schema.yaml:524
+#: plugins/anticheat/schemas/anticheat_schema.yaml:530
 msgid ""
 "Per-aircraft weapon exemptions keyed by aircraft typeName (the detector's typeName): each value "
 "lists weapon typeNames exempted on that aircraft only, exact or case-sensitive shell pattern (*, "
@@ -5640,7 +5648,7 @@ msgid "Per-coalition ATC frequencies used when enforce_atc is on."
 msgstr "启用 enforce_atc 时使用的各阵营 ATC 频率。"
 
 #. anticheat_schema:schema;element_schema.detectors
-#: plugins/anticheat/schemas/anticheat_schema.yaml:109
+#: plugins/anticheat/schemas/anticheat_schema.yaml:115
 msgid "Per-detector blocks. Omit a key to keep the built-in default."
 msgstr "各检测器的配置块。省略某个键则保留内置默认值。"
 
@@ -5955,7 +5963,7 @@ msgid "Port the bot uses to communicate with this instance."
 msgstr "机器人用于与此实例通信的端口。"
 
 #. anticheat_schema:schema;element_schema.detectors.displacement
-#: plugins/anticheat/schemas/anticheat_schema.yaml:262
+#: plugins/anticheat/schemas/anticheat_schema.yaml:268
 msgid "Position jumps larger than the sample interval can plausibly cover."
 msgstr "超出单次采样间隔可能合理覆盖范围的位置跳变。"
 
@@ -5985,7 +5993,7 @@ msgid "Post an automatic picture at regular intervals."
 msgstr "定期发布自动态势图。"
 
 #. anticheat_schema:schema;element_schema.alerts.mention
-#: plugins/anticheat/schemas/anticheat_schema.yaml:85
+#: plugins/anticheat/schemas/anticheat_schema.yaml:91
 msgid "Post the alert without pinging admins when false; the message is still sent."
 msgstr "设为 false 时发布告警但不提醒管理员；消息仍会发送。"
 
@@ -6497,7 +6505,7 @@ msgid "Rewrite the mission file before loading it."
 msgstr "加载前重写任务文件。"
 
 #. anticheat_schema:schema;element_schema.detectors.fuel.gauge_floor
-#: plugins/anticheat/schemas/anticheat_schema.yaml:144
+#: plugins/anticheat/schemas/anticheat_schema.yaml:150
 msgid "Rise above the fuel gauge's own resolution, as a fraction of capacity, that counts as a finding."
 msgstr "超过燃油表自身分辨率（以容量比例计）的上升量才会算作发现。"
 
@@ -6730,7 +6738,7 @@ msgid ""
 msgstr "当 WebService 端口未直接暴露时，DKS 访问此机器人 WebService 所用的协议和主机。"
 
 #. anticheat_schema:schema;element_schema.screenshots
-#: plugins/anticheat/schemas/anticheat_schema.yaml:91
+#: plugins/anticheat/schemas/anticheat_schema.yaml:97
 msgid "Screenshots of players, captured once per connection session."
 msgstr "玩家的截图，每个连接会话抓取一次。"
 
@@ -6765,7 +6773,7 @@ msgid "Seconds a popup message stays visible."
 msgstr "弹窗消息保持可见的秒数。"
 
 #. anticheat_schema:schema;element_schema.detectors.fuel.give_up_s
-#: plugins/anticheat/schemas/anticheat_schema.yaml:150
+#: plugins/anticheat/schemas/anticheat_schema.yaml:156
 msgid ""
 "Seconds a rise has to persist before it is evidence; a shorter one is treated as a gauge or "
 "script glitch."
@@ -6811,19 +6819,19 @@ msgid "Seconds a weapon is kept after its last update."
 msgstr "武器在最后一次更新后保留的秒数。"
 
 #. anticheat_schema:schema;element_schema.detectors.immortal.settle_s
-#: plugins/anticheat/schemas/anticheat_schema.yaml:489
+#: plugins/anticheat/schemas/anticheat_schema.yaml:495
 msgid "Seconds after a hit during which the highest damage reading is taken as the damage the hit caused."
 msgstr "命中后，在此秒数内取最高的伤害读数作为该命中造成的伤害。"
 
 #. anticheat_schema:schema;element_schema.detectors.unlimited_weapons.warmup_s
-#: plugins/anticheat/schemas/anticheat_schema.yaml:436
+#: plugins/anticheat/schemas/anticheat_schema.yaml:442
 msgid ""
 "Seconds after a new aircraft first appears during which a rise in the air is not reported while "
 "DCS populates the loadout; shot counts are never gated. 0 disables the warmup."
 msgstr "新飞机首次出现后的秒数内，DCS 填充挂载期间不报告空中上升；射击计数从不受此限制。0 禁用预热期。"
 
 #. anticheat_schema:schema;element_schema.detectors.injected_spawn.cooldown_s
-#: plugins/anticheat/schemas/anticheat_schema.yaml:401
+#: plugins/anticheat/schemas/anticheat_schema.yaml:407
 msgid "Seconds after an incident before another one can be raised on the same server."
 msgstr "同一服务器上一次事件发生后，到可以再次触发事件之间的秒数。"
 
@@ -6838,7 +6846,7 @@ msgid "Seconds after death before a player is kicked."
 msgstr "玩家阵亡后到被踢出之间的秒数。"
 
 #. anticheat_schema:schema;element_schema.detectors.hit_without_shot.restart_grace_s
-#: plugins/anticheat/schemas/anticheat_schema.yaml:367
+#: plugins/anticheat/schemas/anticheat_schema.yaml:373
 msgid ""
 "Seconds after ledger start or reset during which a non-gun hit with no shot event is not "
 "reported; a bot restarted mid-sortie starts with an empty ledger, so weapons launched before the "
@@ -6929,7 +6937,7 @@ msgid "Seconds between two reads of the Discord audit log."
 msgstr "两次读取 Discord 审计日志之间的秒数。"
 
 #. anticheat_schema:schema;element_schema.detectors.displacement.max_gap_s
-#: plugins/anticheat/schemas/anticheat_schema.yaml:297
+#: plugins/anticheat/schemas/anticheat_schema.yaml:303
 msgid ""
 "Seconds between two samples before the aircraft counts as unobserved; a longer gap resets the "
 "track and is never a displacement."
@@ -6951,7 +6959,7 @@ msgid "Seconds left before the voting closes."
 msgstr "投票关闭前的剩余秒数。"
 
 #. anticheat_schema:schema;element_schema.detectors.fuel_flatline.window_s
-#: plugins/anticheat/schemas/anticheat_schema.yaml:185
+#: plugins/anticheat/schemas/anticheat_schema.yaml:191
 msgid "Seconds of constant fuel while flying that counts as a statistical finding."
 msgstr "飞行中燃油保持不变的秒数达到此值即算作统计性发现。"
 
@@ -7018,7 +7026,7 @@ msgid "Seconds to wait for repair after ejecting without being hit."
 msgstr "未受击中而弹射后等待维修的秒数。"
 
 #. anticheat_schema:schema;element_schema.detectors.injected_spawn.window_s
-#: plugins/anticheat/schemas/anticheat_schema.yaml:389
+#: plugins/anticheat/schemas/anticheat_schema.yaml:395
 msgid "Seconds within which un-attributed births have to land to count as one incident."
 msgstr "无来源的生成事件必须落在其内的秒数，才会被算作同一个事件。"
 
@@ -7047,7 +7055,7 @@ msgid "Section applied to all of your DCS servers."
 msgstr "应用于你所有 DCS 服务器的区段。"
 
 #. anticheat_schema:schema;element_schema.alerts.enabled
-#: plugins/anticheat/schemas/anticheat_schema.yaml:74
+#: plugins/anticheat/schemas/anticheat_schema.yaml:80
 msgid ""
 "Send admin alerts for critical findings; false keeps recording evidence and flags without "
 "alerting."
@@ -7070,22 +7078,22 @@ msgstr "将匿名访客直接送入 Discord 登录。"
 #. anticheat_schema:schema;element_schema.detectors.hit_without_shot.alert
 #. anticheat_schema:schema;element_schema.detectors.injected_spawn.alert
 #. anticheat_schema:schema;element_schema.detectors.unlimited_weapons.alert
-#: plugins/anticheat/schemas/anticheat_schema.yaml:125
-#: plugins/anticheat/schemas/anticheat_schema.yaml:201
-#: plugins/anticheat/schemas/anticheat_schema.yaml:272
-#: plugins/anticheat/schemas/anticheat_schema.yaml:313
-#: plugins/anticheat/schemas/anticheat_schema.yaml:348
-#: plugins/anticheat/schemas/anticheat_schema.yaml:383
-#: plugins/anticheat/schemas/anticheat_schema.yaml:417
+#: plugins/anticheat/schemas/anticheat_schema.yaml:131
+#: plugins/anticheat/schemas/anticheat_schema.yaml:207
+#: plugins/anticheat/schemas/anticheat_schema.yaml:278
+#: plugins/anticheat/schemas/anticheat_schema.yaml:319
+#: plugins/anticheat/schemas/anticheat_schema.yaml:354
+#: plugins/anticheat/schemas/anticheat_schema.yaml:389
+#: plugins/anticheat/schemas/anticheat_schema.yaml:423
 msgid "Send the admin alert for a critical finding of this detector."
 msgstr "为此检测器的严重发现发送管理员告警。"
 
 #. anticheat_schema:schema;element_schema.detectors.allowed_weapons.alert
 #. anticheat_schema:schema;element_schema.detectors.fuel_flatline.alert
 #. anticheat_schema:schema;element_schema.detectors.immortal.alert
-#: plugins/anticheat/schemas/anticheat_schema.yaml:166
-#: plugins/anticheat/schemas/anticheat_schema.yaml:452
-#: plugins/anticheat/schemas/anticheat_schema.yaml:505
+#: plugins/anticheat/schemas/anticheat_schema.yaml:172
+#: plugins/anticheat/schemas/anticheat_schema.yaml:458
+#: plugins/anticheat/schemas/anticheat_schema.yaml:511
 msgid "Send the admin alert for a finding of this detector; it is statistical, so it never alerts."
 msgstr "为此检测器的发现发送管理员告警；它属于统计性发现，因此从不发出告警。"
 
@@ -7274,7 +7282,7 @@ msgid "Shift the mission start time."
 msgstr "偏移任务开始时间。"
 
 #. anticheat_schema:schema;element_schema.probe.ammo
-#: plugins/anticheat/schemas/anticheat_schema.yaml:53
+#: plugins/anticheat/schemas/anticheat_schema.yaml:59
 msgid "Ship each player's ammo list with acSamples when it changed and log it at INFO."
 msgstr "当每位玩家的弹药列表发生变化时，随 acSamples 一并发送，并以 INFO 级别记录。"
 
@@ -8005,7 +8013,7 @@ msgid "Transient objects (missiles, bombs, projectiles)."
 msgstr "瞬态对象（导弹、炸弹、炮弹）。"
 
 #. anticheat_schema:schema;element_schema.detectors.envelope
-#: plugins/anticheat/schemas/anticheat_schema.yaml:191
+#: plugins/anticheat/schemas/anticheat_schema.yaml:197
 msgid ""
 "Turn rate implying a load factor above the DCS airframe NyMax limit, or true airspeed above the "
 "DCS speedMax limit."
@@ -8120,12 +8128,12 @@ msgid "URL-safe path segment of the site; the root site's is empty."
 msgstr "站点的 URL 安全路径段；根站点为空。"
 
 #. anticheat_schema:schema;element_schema.detectors.injected_spawn
-#: plugins/anticheat/schemas/anticheat_schema.yaml:373
+#: plugins/anticheat/schemas/anticheat_schema.yaml:379
 msgid "Un-attributed births and weapons whose owner byte differs from their initiator's."
 msgstr "无来源的生成事件，以及 owner 字节与发起者不同的武器。"
 
 #. anticheat_schema:schema;element_schema.detectors.injected_spawn.min_events
-#: plugins/anticheat/schemas/anticheat_schema.yaml:395
+#: plugins/anticheat/schemas/anticheat_schema.yaml:401
 msgid "Un-attributed births inside the window that raise a critical incident."
 msgstr "窗口内会触发严重事件的无来源生成事件。"
 
@@ -8464,12 +8472,12 @@ msgid "Warning time in seconds before the restart."
 msgstr "重启前的警告时间（秒）。"
 
 #. anticheat_schema:schema;element_schema.detectors.allowed_weapons.exemptions.regex;(.+)
-#: plugins/anticheat/schemas/anticheat_schema.yaml:534
+#: plugins/anticheat/schemas/anticheat_schema.yaml:540
 msgid "Weapon typeName patterns exempted for this aircraft type only."
 msgstr "仅对此飞机类型豁免的武器 typeName 模式。"
 
 #. anticheat_schema:schema;element_schema.detectors.allowed_weapons
-#: plugins/anticheat/schemas/anticheat_schema.yaml:495
+#: plugins/anticheat/schemas/anticheat_schema.yaml:501
 msgid ""
 "Weapons carried or fired that the aircraft type's own DCS data does not allow; a finding is "
 "statistical and escalates on repetition."
@@ -8536,15 +8544,15 @@ msgstr "发送给新成员的欢迎消息。"
 #. anticheat_schema:schema;element_schema.detectors.hit_without_shot.screenshot
 #. anticheat_schema:schema;element_schema.detectors.immortal.screenshot
 #. anticheat_schema:schema;element_schema.detectors.unlimited_weapons.screenshot
-#: plugins/anticheat/schemas/anticheat_schema.yaml:132
-#: plugins/anticheat/schemas/anticheat_schema.yaml:173
-#: plugins/anticheat/schemas/anticheat_schema.yaml:208
-#: plugins/anticheat/schemas/anticheat_schema.yaml:279
-#: plugins/anticheat/schemas/anticheat_schema.yaml:320
-#: plugins/anticheat/schemas/anticheat_schema.yaml:355
-#: plugins/anticheat/schemas/anticheat_schema.yaml:424
-#: plugins/anticheat/schemas/anticheat_schema.yaml:459
-#: plugins/anticheat/schemas/anticheat_schema.yaml:512
+#: plugins/anticheat/schemas/anticheat_schema.yaml:138
+#: plugins/anticheat/schemas/anticheat_schema.yaml:179
+#: plugins/anticheat/schemas/anticheat_schema.yaml:214
+#: plugins/anticheat/schemas/anticheat_schema.yaml:285
+#: plugins/anticheat/schemas/anticheat_schema.yaml:326
+#: plugins/anticheat/schemas/anticheat_schema.yaml:361
+#: plugins/anticheat/schemas/anticheat_schema.yaml:430
+#: plugins/anticheat/schemas/anticheat_schema.yaml:465
+#: plugins/anticheat/schemas/anticheat_schema.yaml:518
 msgid ""
 "What a critical finding of this detector does: none no capture; evidence stores the screenshot on"
 " the node with an ac_screenshots row; alert sends it with the alert; both does both."
@@ -8562,7 +8570,7 @@ msgstr ""
 "会覆盖任务的视野，并把该画面展示给所有未进入席位的查看者；blue/red 包含中立单位以及各自的呼号。"
 
 #. anticheat_schema:schema;element_schema.screenshots.takeoff
-#: plugins/anticheat/schemas/anticheat_schema.yaml:98
+#: plugins/anticheat/schemas/anticheat_schema.yaml:104
 msgid ""
 "What happens on a player's first takeoff in a connection session: none disables the capture; "
 "evidence stores the screenshot on the server node with an ac_screenshots row; alert sends it with"
@@ -8835,12 +8843,12 @@ msgid "Wind stability factor between 0.0 and 1.0."
 msgstr "介于 0.0 和 1.0 之间的风稳定性系数。"
 
 #. anticheat_schema:schema;element_schema.detectors.envelope.window_s
-#: plugins/anticheat/schemas/anticheat_schema.yaml:232
+#: plugins/anticheat/schemas/anticheat_schema.yaml:238
 msgid "Window over which an over-limit load factor has to hold to count as sustained."
 msgstr "超限过载必须持续的窗口时长，才算作持续超限。"
 
 #. anticheat_schema:schema;element_schema.detectors.immortal.window_s
-#: plugins/anticheat/schemas/anticheat_schema.yaml:483
+#: plugins/anticheat/schemas/anticheat_schema.yaml:489
 msgid "Window over which the under-damaging hits have to land to count as one statistical finding."
 msgstr "伤害不足的命中必须落在其内的窗口时长，才会算作一条统计性发现。"
 
@@ -8934,7 +8942,7 @@ msgid "managed_by values this account may see and act on."
 msgstr "此账户可查看和操作的 managed_by 值。"
 
 #. anticheat_schema:schema;element_schema.probe
-#: plugins/anticheat/schemas/anticheat_schema.yaml:48
+#: plugins/anticheat/schemas/anticheat_schema.yaml:54
 msgid "temporary diagnostic"
 msgstr "临时诊断"
 

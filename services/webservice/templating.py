@@ -238,6 +238,11 @@ def build_environment(registrar=None, *, translations=None, language=None) -> En
     # element is an exclusive chooser renders one fieldset per allowed block and lets the operator pick,
     # instead of merging the blocks' fields into one row. Empty for every other field.
     environment.globals["cfg_blocks"] = _configgen.entry_blocks
+    # The NEW-row template model for a regex container (``configgen.template_entry``) and the
+    # placeholder token its controls carry: nested containers rebase onto a numbered token so an
+    # outer row's rename never rewrites a nested row's placeholder.
+    environment.globals["cfg_template_entry"] = _configgen.template_entry
+    environment.globals["cfg_key_placeholder"] = _configgen.key_placeholder
     log.debug("Web UI templates: shell dir '%s', plugin namespaces %s",
               SHELL_TEMPLATES_DIR, sorted(registrar.template_dirs) if registrar else [])
     return environment

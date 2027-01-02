@@ -100,6 +100,20 @@ function el(tag, attrs, children) {
       copy.name = this.name; copy.value = this.value; copy.type = this.type;
       copy.checked = this.checked; copy.selectedIndex = this.selectedIndex;
       if (deep) { this.children.forEach(function (c) { copy.appendChild(c.cloneNode(true)); }); }
+      // A `<template>`'s content is a fragment: real cloneNode(deep) clones it too, and the
+      // fragment answers querySelectorAll (a nested template renames its placeholder through it).
+      if (this.tagName === "TEMPLATE" && this.content && this.content.firstElementChild) {
+        const child = this.content.firstElementChild.cloneNode(true);
+        copy.content = {
+          firstElementChild: child,
+          querySelectorAll(sel) {
+            const out = [];
+            if (child.matches(sel)) { out.push(child); }
+            return out.concat(child.querySelectorAll(sel));
+          },
+          querySelector(sel) { return this.querySelectorAll(sel)[0] || null; },
+        };
+      }
       return copy;
     },
     focus() {},
@@ -118,7 +132,16 @@ function el(tag, attrs, children) {
 
 function template(row) {
   const t = el("template", {});
-  t.content = { firstElementChild: row };   // inert: not in the live tree
+  // `content` behaves like a real template fragment: inert in the live tree, yet query-able.
+  t.content = {
+    firstElementChild: row,
+    querySelectorAll(sel) {
+      const out = [];
+      if (row.matches(sel)) { out.push(row); }
+      return out.concat(row.querySelectorAll(sel));
+    },
+    querySelector(sel) { return this.querySelectorAll(sel)[0] || null; },
+  };
   return t;
 }
 
@@ -1578,6 +1601,174 @@ if (/data-cfg-yaml/.test(SOURCE)) {
         return fields.length ? fields[0].value : null;
       }),
       names: namesOfInputs(wrap),
+    };
+  }
+
+  /* 14. A NESTED LIST INSIDE A REGEX ROW: typing the key renames the nested list template's
+   * placeholder too (a template's content is inert to querySelectorAll), the list's own Add/remove
+   * handlers act on the NEAREST list, and the outer regex row's X still removes the whole row. */
+  {
+    const dom = boot();
+    const c = el("div", { "data-cfg-regex": "exemptions" });
+    const innerList = el("div", { "data-cfg-list": "exemptions.__KEY__" }, [
+      template(el("div", { "data-cfg-row": "" }, [
+        el("input", { name: "f.exemptions.__KEY__", value: "" }),
+        el("button", { "data-cfg-remove": "" }),
+      ])),
+      el("button", { "data-cfg-add": "" }),
+    ]);
+    c.appendChild(template(el("div", { "data-cfg-row": "" }, [
+      el("input", { name: "f.exemptions.__key", value: "", "data-cfg-regexkey": "" }),
+      innerList,
+      el("button", { "data-cfg-remove": "" }),
+    ])));
+    const outerAdd = el("button", { "data-cfg-add": "", "data-cfg-regexadd": "" });
+    c.appendChild(outerAdd);
+    dom.fire("click", outerAdd);
+    const liveRow = c.querySelectorAll("[data-cfg-row]")[0];
+    const keyField = liveRow.querySelector("[data-cfg-regexkey]");
+    keyField.value = "Su-27";
+    dom.fire("input", keyField);
+    const nested = liveRow.querySelector("[data-cfg-list]");
+    const nestedAdd = nested.querySelector("[data-cfg-add]");
+    dom.fire("click", nestedAdd);
+    dom.fire("click", nestedAdd);
+    const afterAdd = { rows: nested.querySelectorAll("[data-cfg-row]").length,
+                       names: namesOfInputs(nested) };
+    dom.fire("click", nested.querySelectorAll("[data-cfg-row]")[0].querySelector("[data-cfg-remove]"));
+    const afterRemove = { rows: nested.querySelectorAll("[data-cfg-row]").length,
+                          names: namesOfInputs(nested) };
+    const outerRemove = liveRow.children.filter(function (child) {
+      return child.matches && child.matches("[data-cfg-remove]");
+    })[0];
+    dom.fire("click", outerRemove);
+    result.nestedList = {
+      afterAdd: afterAdd,
+      afterRemove: afterRemove,
+      outerRowRemoved: c.querySelectorAll("[data-cfg-row]").length === 0,
+    };
+  }
+
+ /* 15. A NESTED REGEX AT DEPTH: the outer key renames the outer placeholder everywhere but leaves
+  * the nested row's own numbered placeholder alone; typing the nested key renames only that one;
+  * the nested container's own path attribute follows the outer key. */
+  {
+    const dom = boot();
+    const inner = el("div", { "data-cfg-regex": "roles.__KEY__" });
+    inner.appendChild(template(el("div", { "data-cfg-row": "" }, [
+      el("input", { name: "f.roles.__KEY__.__key", value: "", "data-cfg-regexkey": "", "data-cfg-keytoken": "__KEY__1__" }),
+      el("input", { name: "f.roles.__KEY__.__KEY__1__.message", value: "" }),
+      el("button", { "data-cfg-remove": "" }),
+    ])));
+    inner.appendChild(el("button", { "data-cfg-add": "", "data-cfg-regexadd": "" }));
+    const outer = el("div", { "data-cfg-regex": "roles" });
+    outer.appendChild(template(el("div", { "data-cfg-row": "" }, [
+      el("input", { name: "f.roles.__key", value: "", "data-cfg-regexkey": "", "data-cfg-keytoken": "__KEY__" }),
+      inner,
+      el("button", { "data-cfg-remove": "" }),
+    ])));
+    const outerAdd = el("button", { "data-cfg-add": "", "data-cfg-regexadd": "" });
+    outer.appendChild(outerAdd);
+    dom.fire("click", outerAdd);
+    const liveRow = outer.querySelectorAll("[data-cfg-row]")[0];
+    const liveInner = liveRow.querySelector("[data-cfg-regex]");
+    const outerKey = liveRow.querySelector("[data-cfg-regexkey]");
+    outerKey.value = "12345";
+    dom.fire("input", outerKey);
+    const innerTemplate = liveInner.querySelector("template");
+    const templateNamesAfterOuter = innerTemplate.content.querySelectorAll("input").map(function (field) {
+      return field.name;
+    });
+    const innerAdd = liveInner.querySelector("[data-cfg-add]");
+    dom.fire("click", innerAdd);
+    const nestedRow = liveInner.querySelectorAll("[data-cfg-row]")[0];
+    const nestedKey = nestedRow.querySelector("[data-cfg-regexkey]");
+    nestedKey.value = "on_add";
+    dom.fire("input", nestedKey);
+    const nestedNames = namesOfInputs(nestedRow);
+    const outerNames = namesOfInputs(liveRow);
+    const attrAfter = liveInner.getAttribute("data-cfg-regex");
+    dom.fire("click", nestedRow.querySelector("[data-cfg-remove]"));
+    result.nestedRegex = {
+      templateNamesAfterOuter: templateNamesAfterOuter,
+      nestedNames: nestedNames,
+      outerNames: outerNames,
+      attrAfter: attrAfter,
+      outerStillThere: outer.children.filter(function (child) {
+        return child.hasAttribute && child.hasAttribute("data-cfg-row");
+      }).length === 1,
+      nestedRowsAfterRemove: liveInner.querySelectorAll("[data-cfg-row]").length,
+    };
+  }
+
+ /* 16. A NESTED SEQ INSIDE A REGEX ROW: the outer key renames the nested seq's path attribute too,
+  * so renumbering after a row removal targets the concrete prefix; adding a row clones the last row
+  * and clears its value, and the outer row's own X is not the nearest container's remove. */
+  {
+    const dom = boot();
+    const seq = el("div", { "data-cfg-seq": "roles.__KEY__.settings" }, [
+      el("input", { name: "f.roles.__KEY__.settings.__n", value: "2", "data-cfg-count": "" }),
+      el("div", { "data-cfg-row": "", "data-index": "0" }, [
+        el("input", { name: "f.roles.__KEY__.settings.0.value", value: "a" }),
+        el("button", { "data-cfg-remove": "" }),
+      ]),
+      el("div", { "data-cfg-row": "", "data-index": "1" }, [
+        el("input", { name: "f.roles.__KEY__.settings.1.value", value: "b" }),
+        el("button", { "data-cfg-remove": "" }),
+      ]),
+      template(el("div", { "data-cfg-row": "", "data-index": "0" }, [
+        el("input", { name: "f.roles.__KEY__.settings.0.value", value: "" }),
+        el("button", { "data-cfg-remove": "" }),
+      ])),
+    ]);
+    seq.appendChild(el("button", { "data-cfg-add": "" }));
+    const outer = el("div", { "data-cfg-regex": "roles" });
+    outer.appendChild(template(el("div", { "data-cfg-row": "" }, [
+      el("input", { name: "f.roles.__key", value: "", "data-cfg-regexkey": "", "data-cfg-keytoken": "__KEY__" }),
+      seq,
+      el("button", { "data-cfg-remove": "" }),
+    ])));
+    const outerAdd = el("button", { "data-cfg-add": "", "data-cfg-regexadd": "" });
+    outer.appendChild(outerAdd);
+    dom.fire("click", outerAdd);
+    const liveRow = outer.querySelectorAll("[data-cfg-row]")[0];
+    const liveSeq = liveRow.querySelector("[data-cfg-seq]");
+    const directRows = function () {
+      return liveSeq.children.filter(function (child) {
+        return child.hasAttribute && child.hasAttribute("data-cfg-row");
+      });
+    };
+    const seededRows = directRows();
+    seededRows[0].querySelectorAll("input")[0].value = "a";
+    seededRows[1].querySelectorAll("input")[0].value = "b";
+    const outerKey = liveRow.querySelector("[data-cfg-regexkey]");
+    outerKey.value = "12345";
+    dom.fire("input", outerKey);
+    const afterKey = { attr: liveSeq.getAttribute("data-cfg-seq"), names: namesOfInputs(liveSeq) };
+    dom.fire("click", directRows()[0].querySelector("[data-cfg-remove]"));
+    const afterRemove = {
+      rows: directRows().length,
+      names: namesOfInputs(liveSeq),
+      count: liveSeq.querySelector("[data-cfg-count]").value,
+      outerRows: outer.children.filter(function (child) {
+        return child.hasAttribute && child.hasAttribute("data-cfg-row");
+      }).length,
+    };
+    dom.fire("click", liveSeq.querySelector("[data-cfg-add]"));
+    const values = directRows().map(function (row) {
+      return row.querySelectorAll("input").map(function (field) {
+        return field.name + "=" + field.value;
+      });
+    });
+    result.nestedSeq = {
+      afterKey: afterKey,
+      afterRemove: afterRemove,
+      afterAdd: {
+        rows: directRows().length,
+        names: namesOfInputs(liveSeq),
+        count: liveSeq.querySelector("[data-cfg-count]").value,
+        values: values,
+      },
     };
   }
 

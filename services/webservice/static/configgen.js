@@ -60,12 +60,43 @@
     return String(value).replace(/%/g, "%25").replace(/\./g, "%2E");
   }
 
+  /* A container's OWN template — the one whose parent is the container, never a nested container's
+   * template that happens to appear earlier in the tree. */
+  function ownTemplate(container) {
+    var children = container.children || [];
+    for (var index = 0; index < children.length; index += 1) {
+      var child = children[index];
+      if (child.tagName === "TEMPLATE") { return child; }
+    }
+    return null;
+  }
+
+  /* A container's OWN rows — direct children only, so a nested container's rows are never counted
+   * or cloned as this container's. */
+  function ownRows(container) {
+    var children = container.children || [];
+    var out = [];
+    for (var index = 0; index < children.length; index += 1) {
+      var child = children[index];
+      if (child.hasAttribute && child.hasAttribute("data-cfg-row")) { out.push(child); }
+    }
+    return out;
+  }
+
+  function sectionPicker(container) {
+    var picks = container.querySelectorAll("[data-cfg-sectionpick]");
+    for (var index = 0; index < picks.length; index += 1) {
+      if (picks[index].closest("[data-cfg-regex]") === container) { return picks[index]; }
+    }
+    return null;
+  }
+
   function rowSeed(container) {
-    var template = container.querySelector("template");
+    var template = ownTemplate(container);
     if (container.hasAttribute("data-cfg-regex") && template) {
       return template.content.firstElementChild.cloneNode(true);
     }
-    var rows = container.querySelectorAll("[data-cfg-row]");
+    var rows = ownRows(container);
     if (rows.length) { return rows[rows.length - 1].cloneNode(true); }
     return template ? template.content.firstElementChild.cloneNode(true) : null;
   }
@@ -77,10 +108,13 @@
       else { field.value = ""; }
     });
     row.removeAttribute("data-cfg-prevkey");
+    row.querySelectorAll("[data-cfg-prevkey]").forEach(function (nested) {
+      nested.removeAttribute("data-cfg-prevkey");
+    });
   }
 
   function renumber(container, prefix) {
-    var rows = container.querySelectorAll("[data-cfg-row]");
+    var rows = ownRows(container);
     rows.forEach(function (row, index) {
       row.setAttribute("data-index", index);
       row.querySelectorAll("input, textarea, select").forEach(function (field) {
@@ -104,11 +138,39 @@
   function renameRegexRow(row, key) {
     var prev = row.getAttribute("data-cfg-prevkey");
     if (prev === key) { return; }
-    var prevToken = prev === null ? KEY_PLACEHOLDER : encodeToken(prev);
+    var keyInput = row.querySelector("[data-cfg-regexkey], [data-cfg-sectionkey]");
+    var placeholder = (keyInput && keyInput.getAttribute("data-cfg-keytoken")) || KEY_PLACEHOLDER;
+    var prevToken = prev === null ? placeholder : encodeToken(prev);
     var nextToken = encodeToken(key);
-    row.querySelectorAll("input, textarea, select").forEach(function (field) {
+    function renameToken(text) {
+      return String(text).split(".").map(function (token) {
+        return token === prevToken ? nextToken : token;
+      }).join(".");
+    }
+    function renameField(field) {
       if (!field.name) { return; }
-      field.name = field.name.split("." + prevToken + ".").join("." + nextToken + ".");
+      // Token-wise, so a field name ENDING at the key (a list row's `f.<base>.<key>`) renames too,
+      // not only a sub-field (`f.<base>.<key>.<rel>`).
+      field.name = renameToken(field.name);
+    }
+    function renameContainerAttrs(root) {
+      if (!root || !root.querySelectorAll) { return; }
+      root.querySelectorAll("[data-cfg-seq], [data-cfg-list], [data-cfg-regex]").forEach(function (box) {
+        ["data-cfg-seq", "data-cfg-list", "data-cfg-regex"].forEach(function (attr) {
+          if (box.hasAttribute(attr)) { box.setAttribute(attr, renameToken(box.getAttribute(attr))); }
+        });
+      });
+    }
+    row.querySelectorAll("input, textarea, select").forEach(renameField);
+    // A nested container's own path attribute carries the same placeholder (`data-cfg-seq` drives
+    // renumbering, the others the container lookup) — rename it too so depth works.
+    renameContainerAttrs(row);
+    // A nested container's `<template>` is INERT to querySelectorAll, so its placeholder names are
+    // renamed through `content`; a row cloned from it then carries the typed key, not `__KEY__`.
+    row.querySelectorAll("template").forEach(function (tpl) {
+      if (!tpl.content || !tpl.content.querySelectorAll) { return; }
+      tpl.content.querySelectorAll("input, textarea, select").forEach(renameField);
+      renameContainerAttrs(tpl.content);
     });
     row.setAttribute("data-cfg-prevkey", key);
   }
@@ -130,7 +192,7 @@
    * order (the container carries the full list in `data-cfg-all`), not appended out of turn. */
   function restoreSectionName(container, name) {
     if (!name) { return; }
-    var pick = container.querySelector("[data-cfg-sectionpick]");
+    var pick = sectionPicker(container);
     if (!pick) { return; }
     // the bar owns the picker in the shipped markup; a page that nests it elsewhere still works
     var bar = pick.closest(".cfg-addbar");
@@ -319,10 +381,10 @@
         // picker), never typed. Clone the empty section, stamp the chosen name onto its display and
         // its `__key` control, rename its sub-fields from the `__KEY__` placeholder to the name, and
         // drop the used option so a second section can only be a DIFFERENT allowed name.
-        var pick = container.querySelector("[data-cfg-sectionpick]");
+        var pick = sectionPicker(container);
         var name = pick ? String(pick.value || "").trim() : "";
         if (!name) { return; }
-        var template = container.querySelector("template");
+        var template = ownTemplate(container);
         if (!template) { return; }
         var seed = template.content.firstElementChild.cloneNode(true);
         var sectionName = seed.querySelector("[data-cfg-sectionname]");
@@ -333,7 +395,7 @@
         // rendered from the file has it from the server; a cloned one would otherwise have "").
         seed.setAttribute("data-cfg-section", name);
         renameRegexRow(seed, name);
-        var bar = container.querySelector(".cfg-addbar");
+        var bar = add.closest(".cfg-addbar");
         container.insertBefore(seed, bar || null);
         if (pick) {
           var used = null;
@@ -351,7 +413,7 @@
       /* AN ``any_of`` ENTRY: the block comes from the ADD BAR's own picker, so the new row is created as
        * that block — its fieldset enabled, the others disabled — which is why the picker sits beside the
        * button. Stamped AFTER the clear, which resets every select in the row. */
-      var bar = container.querySelector(".cfg-addbar");
+      var bar = add.closest(".cfg-addbar");
       var barPick = bar ? bar.querySelector("[data-cfg-entrypick]") : null;
       if (barPick) {
         var chosenBlock = String(barPick.value || "");
@@ -365,7 +427,7 @@
       }
       var prefix = container.getAttribute("data-cfg-list") || container.getAttribute("data-cfg-seq");
       if (container.hasAttribute("data-cfg-seq") && prefix) {
-        seed.setAttribute("data-index", container.querySelectorAll("[data-cfg-row]").length);
+        seed.setAttribute("data-index", ownRows(container).length);
         container.insertBefore(seed, add);
         renumber(container, prefix);
       } else if (container.hasAttribute("data-cfg-list") && prefix) {
@@ -387,7 +449,7 @@
       if (!box || !owner) { return; }
       if (owner.hasAttribute("data-cfg-list")) {
         // keep one empty row: removing the LAST input would post nothing ("unchanged")
-        var rows = owner.querySelectorAll("[data-cfg-row]");
+        var rows = ownRows(owner);
         if (rows.length <= 1) { clearRow(box); return; }
         box.remove();
         return;
