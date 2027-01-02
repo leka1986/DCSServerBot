@@ -110,7 +110,7 @@ async def test_the_statement_timeout_reaches_the_connection():
     await db_pool.start(node, {"db_pool_min": 0})
     try:
         live = db_pool.pool()
-        assert "statement_timeout=15000" in live.kwargs["options"]
+        assert "statement_timeout=300000" in live.kwargs["options"]
         assert live.kwargs["connect_timeout"] == 10
         assert live.timeout == 10.0, "the pool's own wait timeout is the configured one"
     finally:
@@ -154,7 +154,7 @@ async def test_a_recycled_connection_is_checked_before_a_page_gets_it():
 def test_the_resolved_defaults_need_no_config_entry():
     """An installation that writes none of the four keys gets exactly the documented numbers."""
     assert db_pool.resolved(None) == {"min_size": 2, "max_size": 8, "timeout": 10.0,
-                                      "statement_timeout": 15000}
+                                      "statement_timeout": 300000}
     assert db_pool.resolved({}) == db_pool.resolved(None)
 
 

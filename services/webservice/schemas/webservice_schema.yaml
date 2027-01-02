@@ -136,9 +136,9 @@ mapping:
         name: 'Database'
         type: int
         nullable: false
-        default: 15000
+        default: 300000
         desc: Milliseconds a single page query may run before PostgreSQL cancels it.
-        example: "15000"
+        example: "300000"
       # The log panel's default level filter — the SAME vocabulary the page offers in its URL
       # (`?level=`). "info" is INFO and up (DEBUG hidden), "warning" is WARNING and up, "all" shows
       # everything. An unknown value is refused here by the schema and again in the read model, so

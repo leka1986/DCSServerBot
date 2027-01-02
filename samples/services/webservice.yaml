@@ -27,9 +27,9 @@ DEFAULT:
   #                           #   meets, and the one a spawned child task meets too (default: 8)
   # db_pool_timeout: 10       # Seconds a page request waits for a free connection before it gives
   #                           #   up (default: 10)
-  # db_statement_timeout: 15000   # Milliseconds a single page query may run before PostgreSQL
+  # db_statement_timeout: 300000   # Milliseconds a single page query may run before PostgreSQL
   #                           #   cancels it, so a runaway read cannot pin a connection for ever
-  #                           #   (default: 15000)
+  #                           #   (default: 300000)
   # The log panel's default level filter: info (INFO and up, DEBUG hidden; the default) | warning |
   #   all. The panel offers the same choice in the URL (?level=all) so a refresh keeps it.
   log_level: info

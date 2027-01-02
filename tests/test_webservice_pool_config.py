@@ -103,7 +103,7 @@ def test_a_config_with_no_pool_keys_validates_and_keeps_the_defaults(tmp_path):
                                     "timeout": db_pool.DEFAULT_TIMEOUT,
                                     "statement_timeout": db_pool.DEFAULT_STATEMENT_TIMEOUT}
     assert db_pool.resolved({}) == {"min_size": 2, "max_size": 8,
-                                    "timeout": 10.0, "statement_timeout": 15000}
+                                    "timeout": 10.0, "statement_timeout": 300000}
 
 
 def test_the_shipped_sample_validates(tmp_path):
